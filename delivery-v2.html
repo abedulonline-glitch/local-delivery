@@ -888,6 +888,14 @@
     <button class="mp-btn mp-btn-primary" style="background: #7b1fa2;" onclick="window.open('warehouse.html', '_blank')">🏢 ওয়্যারহাউজ প্যানেল</button>
   </div>
   
+ <!-- 🚀 ইন্টেরিয়র অ্যাপ বাটন (শুধু ম্যানেজার ও মার্বেল ক্যাটাগরির জন্য) -->
+<div id="manager-interior-btn-container" style="display: none; margin-bottom: 15px;">
+  <button class="mp-btn" style="background: #e67e22; color: white; display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="openInteriorApp()">
+    <span style="font-size: 20px;">🏠</span> 
+    <span>AI ইন্টেরিয়র ডিজাইন (মার্বেল ও টাইলস)</span>
+  </button>
+</div>
+  
   <!-- দায়িত্বের পিনকোড -->
   <div class="mp-card" style="border-left: 4px solid var(--mp-warning);">
     <h3>📍 আমার দায়িত্বের এলাকা</h3>
@@ -2136,6 +2144,26 @@
     }
   };
 
+ // 🚀 ইন্টেরিয়র অ্যাপ ওপেন করার ফাংশন
+window.openInteriorApp = function() {
+  window.open('interior.html', '_blank');
+}
+
+// 🚀 রোল ও ক্যাটাগরি চেক করার ফাংশন
+window.checkInteriorAccess = function(userRole, userMasterCategory) {
+  // নিশ্চিত করুন যে এই আইডি'র এলিমেন্টটি HTML-এ আছে
+  const btnContainer = document.getElementById('manager-interior-btn-container');
+  
+  if (btnContainer) {
+    // কন্ডিশন: ইউজার ম্যানেজার হতে হবে এবং ক্যাটাগরি 'marble' হতে হবে
+    if (userRole === 'manager' && userMasterCategory === 'marble') {
+      btnContainer.style.display = 'block';
+    } else {
+      btnContainer.style.display = 'none';
+    }
+  }
+}
+  
   // ২. অ্যাডমিন লগইন ফাংশন (ইমেইল দিয়ে)
   window.handleAdminLogin = async function() {
     const email = document.getElementById('login-email').value.trim();
@@ -6849,6 +6877,14 @@ window.clearImageSearch = function() {
   let isFirstOrderLoad = true; 
 
   async function loadManagerDashboard(userData) {
+    
+    // 🚀 --- এখানে কোড অ্যাড করা শুরু --- 🚀
+  // userData থেকে role এবং masterCategory বের করে চেকInteriorAccess ফাংশনে পাঠানো হচ্ছে
+  if (typeof checkInteriorAccess === 'function') {
+      // userData.role ডাটাবেসে 'manager' হিসেবে সেভ থাকলে এবং userData.masterCategory 'marble' হলে বাটনটি দেখাবে
+      checkInteriorAccess(userData.role, userData.masterCategory); 
+  }
+  // 🚀 --- এখানে কোড অ্যাড করা শেষ --- 🚀
     const pins = userData.managerPins || [];
     const pinList = document.getElementById('manager-pin-list');
     
