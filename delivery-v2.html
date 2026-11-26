@@ -6345,7 +6345,23 @@ window.searchPinUsers = async function() {
 };
   
 
+  window.saveNewGift = async function() {
+    const name = document.getElementById('gift-name').value.trim();
+    if(!name || !uploadedImageUrl) return alert("গিফটের নাম এবং ছবি দিন!");
 
+    try {
+      await addDoc(collection(db, "gifts"), {
+        name: name,
+        image: uploadedImageUrl,
+        createdAt: serverTimestamp()
+      });
+      alert("✅ গিফট সফলভাবে সেভ হয়েছে!");
+      document.getElementById('dlv-gift-add-modal').classList.remove('active');
+      document.getElementById('gift-name').value = '';
+      document.getElementById('gift-image-preview').style.display = 'none';
+      uploadedImageUrl = null;
+    } catch(e) { alert("সমস্যা হয়েছে!"); }
+  };
   
   window.closeCropModal = function() {
     document.getElementById('dlv-crop-modal').style.display = 'none';
