@@ -6347,27 +6347,42 @@ window.searchPinUsers = async function() {
 
   window.saveNewGift = async function() {
     const name = document.getElementById('gift-name').value.trim();
-    if(!name || !uploadedImageUrl) return alert("গিফটের নাম এবং ছবি দিন!");
+    const giftImg = window.giftUploadedImageUrl;   // 🚀 গিফটের নিজস্ব ভেরিয়েবল
+    
+    if (!name || !giftImg) {
+        return alert("গিফটের নাম এবং ছবি দুটোই দিন!");
+    }
 
     try {
-      await addDoc(collection(db, "gifts"), {
-        name: name,
-        image: uploadedImageUrl,
-        createdAt: serverTimestamp()
-      });
-      alert("✅ গিফট সফলভাবে সেভ হয়েছে!");
-      document.getElementById('dlv-gift-add-modal').classList.remove('active');
-      document.getElementById('gift-name').value = '';
-      document.getElementById('gift-image-preview').style.display = 'none';
-      uploadedImageUrl = null;
-    } catch(e) { alert("সমস্যা হয়েছে!"); }
-  };
+        await addDoc(collection(db, "gifts"), {
+            name: name,
+            image: giftImg,                         // 🚀 গিফটের ছবি
+            createdAt: serverTimestamp()
+        });
+        
+        alert("✅ গিফট সফলভাবে সেভ হয়েছে!");
+        
+        // মডাল বন্ধ ও ফর্ম রিসেট
+        document.getElementById('dlv-gift-add-modal').classList.remove('active');
+        document.getElementById('gift-name').value = '';
+        document.getElementById('gift-image-preview').style.display = 'none';
+        
+        // ভেরিয়েবল ক্লিয়ার
+        window.giftUploadedImageUrl = null;
+        uploadedImageUrl = null;
+        
+    } catch(e) {
+        console.error("Gift save error:", e);
+        alert("সমস্যা হয়েছে: " + e.message);
+    }
+};
   
   window.closeCropModal = function() {
     document.getElementById('dlv-crop-modal').style.display = 'none';
     if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
   };
 
+ 
   window.saveCroppedImage = async function() {
   if (!cropperInstance) return;
   
@@ -6395,16 +6410,16 @@ window.searchPinUsers = async function() {
     const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { 
       method: "POST", 
       body: formData,
-      signal: controller.signal // টাইমআউট সিগন্যাল যুক্ত
+      signal: controller.signal
     });
-    clearTimeout(timeoutId); // সফল হলে টাইমআউট বাতিল
+    clearTimeout(timeoutId);
     
     const data = await response.json();
     
     if (data.success) {
       const uploadedUrl = data.data.url;
 
-      // ৩. কোন জায়গা থেকে আপলোড হচ্ছে তার ওপর ভিত্তি করে ইমেজ দেখানো
+      // ৩. কোন জায়গা থেকে আপলোড হচ্ছে তার ওপর ভিত্তি করে ইমেজ দেখানো
       if (currentUploadContext === 'reg') {
         regProfilePicUrl = uploadedUrl; 
         const img = document.getElementById('reg-profile-img');
@@ -6426,17 +6441,22 @@ window.searchPinUsers = async function() {
         }
       }
       else {
-        // প্রোডাক্ট, অ্যাড বা ক্যাটাগরি ইমেজের জন্য
+        // প্রোডাক্ট, অ্যাড, ক্যাটাগরি বা গিফট ইমেজের জন্য
         uploadedImageUrl = uploadedUrl;
         
-                // saveCroppedImage ফাংশনে:
         let previewId;
         if (currentUploadContext === 'mp') previewId = 'mp-image-preview';
         else if (currentUploadContext === 'edit-mp') previewId = 'ep-image-preview';
         else if (currentUploadContext === 'ad') previewId = 'ad-image-preview';
         else if (currentUploadContext === 'cp') previewId = 'cp-image-preview'; 
-        else if (currentUploadContext === 'gift') previewId = 'gift-image-preview'; // 🚀 নতুন
+        else if (currentUploadContext === 'gift') previewId = 'gift-image-preview';
         else previewId = 'add-p-image-preview';
+        
+        // 🚀 গিফটের জন্য আলাদা ভেরিয়েবল সেভ করা (মূল পরিবর্তন)
+        if (currentUploadContext === 'gift') {
+          window.giftUploadedImageUrl = uploadedUrl;
+          console.log("✅ Gift image URL saved:", window.giftUploadedImageUrl);
+        }
         
         const preview = document.getElementById(previewId);
         if(preview) {
@@ -6448,7 +6468,6 @@ window.searchPinUsers = async function() {
       statusEl.innerText = "✅ সফল!";
       statusEl.style.color = "#0f9d58";
       
-      // একটু অপেক্ষা করে মডাল বন্ধ করা
       setTimeout(() => { closeCropModal(); }, 500);
       
     } else {
@@ -6457,17 +6476,17 @@ window.searchPinUsers = async function() {
     }
   } catch (e) {
     console.error(e);
-    // টাইমআউট বা অন্য কোনো এরর হলে
     if (e.name === 'AbortError') {
-      alert("ছবি আপলোডে অনেক সময় লাগছে! ইন্টারনেট কানেকশন চেক করুন।");
+      alert("ছবি আপলোডে অনেক সময় লাগছে! ইন্টারনেট কানেকশন চেক করুন।");
     } else {
-      alert("ছবি আপলোডে সমস্যা হয়েছে! আবার চেষ্টা করুন।");
+      alert("ছবি আপলোডে সমস্যা হয়েছে! আবার চেষ্টা করুন।");
     }
     statusEl.innerText = "❌ ব্যর্থ!"; 
     statusEl.style.color = "red";
   }
 };
-
+  
+  
   // ============================================================
   // OTHERS (Recharge, Rating)
   // ============================================================
