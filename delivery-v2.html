@@ -1,4 +1,4 @@
-<!DOCTYPE html>l
+<!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
@@ -6312,11 +6312,16 @@ window.searchPinUsers = async function() {
       fileInput = document.getElementById('reg-profile-pic-file');
   } else if (context === 'cp') {
       fileInput = document.getElementById('cp-image-input');
+  } else if (context === 'gift') {
+      fileInput = document.getElementById('gift-image-input'); // 🚀 গিফটের জন্য নতুন যোগ করা হলো
   } else {
       fileInput = document.getElementById('add-p-image-file');
   }
   
-  if (!fileInput) return; // যদি ইনপুট ফিল্ড না পাওয়া যায় তবে থেমে যাবে
+  if (!fileInput) {
+      alert("ছবি আপলোডের ইনপুট ফিল্ড পাওয়া যায়নি! HTML চেক করুন।"); // ডিবাগ করার জন্য অ্যালার্ট
+      return; 
+  }
 
   if (source === 'camera') fileInput.setAttribute('capture', 'environment');
   else fileInput.removeAttribute('capture');
