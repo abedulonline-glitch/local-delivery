@@ -6694,7 +6694,8 @@ let liveTrackMap = null;
 let trackInterval = null;
 let deliveryMarker = null;
 let trackUnsubscribe = null;
-let routeLine = null; // 🚀 রাস্তার লাইন আঁকার জন্য
+let routeLine = null; 
+let osrmRouteData = null; // 🚀 OSRM ডেটা গ্লোবালি রাখার জন্য
 
 window.openTrackModal = function(orderId) {
   document.getElementById('dlv-track-modal').classList.add('active');
@@ -6705,6 +6706,7 @@ window.openTrackModal = function(orderId) {
   if(trackUnsubscribe) { trackUnsubscribe(); trackUnsubscribe = null; }
   if(deliveryMarker) { deliveryMarker = null; }
   if(routeLine) { routeLine = null; }
+  osrmRouteData = null;
 
   setTimeout(() => {
     liveTrackMap = L.map('live-track-map').setView([22.5726, 88.3639], 13);
@@ -6712,6 +6714,7 @@ window.openTrackModal = function(orderId) {
         attribution: '© OpenStreetMap'
     }).addTo(liveTrackMap);
     
+    // 🚀 ম্যাপ সাইজ ফিক্স
     setTimeout(() => { if(liveTrackMap) liveTrackMap.invalidateSize(); }, 500);
 
     trackUnsubscribe = onSnapshot(doc(db, "orders", orderId), async (docSnap) => {
@@ -6736,7 +6739,6 @@ window.openTrackModal = function(orderId) {
               }).addTo(liveTrackMap).bindPopup("দোকান");
           }
       } else {
-          // পিকআপ হয়ে গেলে দোকানের মার্কার রিমুভ
           liveTrackMap.eachLayer(function (layer) {
               if (layer.options && layer.options.icon && layer.options.icon.options.html && layer.options.icon.options.html.includes('🏪')) {
                   liveTrackMap.removeLayer(layer);
@@ -6751,7 +6753,7 @@ window.openTrackModal = function(orderId) {
           }).addTo(liveTrackMap).bindPopup("কাস্টমারের বাড়ি");
       }
 
-      // ৪. ম্যাপ জুম
+      // ম্যাপ জুম
       if (order.lat && order.lng && order.shopLat && order.shopLng) {
           const bounds = L.latLngBounds([[order.shopLat, order.shopLng], [order.lat, order.lng]]);
           liveTrackMap.fitBounds(bounds, { padding: [50, 50] });
@@ -6775,34 +6777,32 @@ window.openTrackModal = function(orderId) {
               const endLng = order.lng;
 
               if(startLat && endLat) {
-                  // 🚀 OSRM API ব্যবহার করে আসল রাস্তার পথ বের করা
                   try {
-                      // ডেলিভারি বয় যদি শপ থেকে রওনা না দেয়, তবে শপেই থাকবে
                       if(order.status === 'assigned') {
+                          // ডেলিভারি বয় দোকানে আছে
                           currentLat = startLat;
                           currentLng = startLng;
                           document.getElementById('track-eta').innerText = `দোকানে অপেক্ষা করছে`;
                       } else {
-                          // OSRM API কল করা
-                          if(!window.osrmRoute) {
+                          // 🚀 OSRM API কল
+                          if(!osrmRouteData) {
                               const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`);
                               const data = await res.json();
                               if(data.routes && data.routes.length > 0) {
-                                  window.osrmRoute = data.routes[0].geometry.coordinates; // [lng, lat] array
+                                  osrmRouteData = data.routes[0].geometry.coordinates; 
                                   
                                   // ম্যাপে রাস্তার লাইন আঁকা
                                   if(!routeLine) {
-                                      const latLngs = window.osrmRoute.map(coord => [coord[1], coord[0]]);
+                                      const latLngs = osrmRouteData.map(coord => [coord[1], coord[0]]);
                                       routeLine = L.polyline(latLngs, {color: '#1a73e8', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(liveTrackMap);
                                   }
                               }
                           }
 
-                          if(window.osrmRoute) {
-                              const route = window.osrmRoute;
+                          if(osrmRouteData) {
+                              const route = osrmRouteData;
                               const totalPoints = route.length;
                               
-                              // সময় ও গতি হিসাব করে রাস্তার ওপর ইন্টারপোলেশন
                               const startTime = order.trackingUpdatedAt ? order.trackingUpdatedAt.toMillis() : Date.now();
                               const timePassedSec = (Date.now() - startTime) / 1000;
                               const R = 6371; 
@@ -6821,10 +6821,10 @@ window.openTrackModal = function(orderId) {
                               let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
                               document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
 
-                              // বর্তমান পজিশন বের করা (রাস্তার ওপর দিয়ে)
+                              // 🚀 রাস্তার ওপর সঠিক পজিশন বের করা
                               let targetDist = coveredDistance;
-                              let currentIdx = 0;
                               let distAcc = 0;
+                              let currentIdx = 0;
                               
                               for (let i = 0; i < totalPoints - 1; i++) {
                                   const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
@@ -6839,21 +6839,14 @@ window.openTrackModal = function(orderId) {
                                   distAcc += segDist;
                               }
                               
-                              // ইন্টারপোলেশন
-                              const nextIdx = Math.min(currentIdx + 1, totalPoints - 1);
-                              const segRemaining = targetDist - distAcc;
-                              const segTotal = ... // (সেগমেন্টের দূরত্ব বের করে আনুপাতিক হিসাব)
-                              
-                              // সরল পদ্ধতিতে পয়েন্ট বসানো
-                              const ratio = Math.min(1, Math.max(0, coveredDistance / (totalDistance || 1)));
-                              const pointIndex = Math.floor(ratio * (totalPoints - 1));
-                              currentLat = route[pointIndex][1];
-                              currentLng = route[pointIndex][0];
+                              // সঠিক পয়েন্ট সেট করা
+                              currentLat = route[currentIdx][1];
+                              currentLng = route[currentIdx][0];
                           }
                       }
                   } catch (e) {
                       console.log("OSRM Routing Error:", e);
-                      // Fallback: সোজা লাইন
+                      // Fallback (সোজা লাইন)
                       const ratio = Math.min(1, Math.max(0, (Date.now() - (order.trackingUpdatedAt?.toMillis() || Date.now())) / (30 * 60 * 1000))); 
                       currentLat = startLat + (endLat - startLat) * ratio;
                       currentLng = startLng + (endLng - startLng) * ratio;
@@ -6865,13 +6858,13 @@ window.openTrackModal = function(orderId) {
               document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
           }
 
-          // 🛵 ডেলিভারি বয়ের মার্কার আপডেট
+          // 🛵 মার্কার আপডেট
           if (currentLat && currentLng) {
               if(deliveryMarker) {
                   deliveryMarker.setLatLng([currentLat, currentLng]);
               } else {
                   deliveryMarker = L.marker([currentLat, currentLng], {
-                      icon: L.divIcon({ html: '<div style="font-size:26px; filter: drop-shadow(0 0 3px rgba(0,0,0,0.5)); transform: rotate(0deg);">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
+                      icon: L.divIcon({ html: '<div style="font-size:26px; filter: drop-shadow(0 0 3px rgba(0,0,0,0.5));">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
                   }).addTo(liveTrackMap);
               }
           }
@@ -6887,11 +6880,11 @@ window.closeTrackModal = function() {
     if(trackUnsubscribe) { trackUnsubscribe(); trackUnsubscribe = null; }
     if(deliveryMarker) { deliveryMarker = null; }
     if(routeLine) { routeLine = null; }
-    window.osrmRoute = null; // রুট ডেটা ক্লিয়ার
+    osrmRouteData = null; 
 };
+              
 
-      
-   // ৩. কাস্টমারের অর্ডার লিস্টে ট্র্যাকিং আপডেট (onSnapshot)
+    // ৩. কাস্টমারের অর্ডার লিস্টে ট্র্যাকিং আপডেট (onSnapshot)
   // আপনার openCustomerOrdersModal ফাংশনে onSnapshot এর ভেতরে নিচের লজিকটি বসাতে হবে।
   // (আপনি যদি পুরো ফাংশনটি রিপ্লেস করতে চান তবে জানাবেন, আপাতত শুধু ভেতরের অংশ দেখুন)
 
