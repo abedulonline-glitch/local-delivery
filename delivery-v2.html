@@ -2950,20 +2950,57 @@ window.changeAddressFromConfirm = function() {
 
 // 🚀 নতুন: অর্ডার কনফার্ম করে পেমেন্ট মডালে যাওয়া
 window.finalizeOrderAndPay = function() {
-  const finalTotal = document.getElementById('confirm-total').innerText.replace('₹', '');
-  
-  // পেমেন্ট মডাল আপডেট
-  document.getElementById('pay-modal-amount').innerText = `₹${parseFloat(finalTotal).toFixed(2)}`;
-  document.getElementById('pay-wallet-bal').innerText = `₹${(globalUserData.walletBalance || 0).toFixed(2)}`;
-  document.getElementById('checkout-summary').innerHTML = `
-    <div style="background:#e8f0fe; padding:10px; border-radius:6px;">
-      <b>📍 ডেলিভারি:</b> ${customerAddresses[customerAddresses.length - 1].text.substring(0, 30)}...<br>
-      <b>⏱️ টাইম:</b> ${document.getElementById('confirm-delivery-time').options[document.getElementById('confirm-delivery-time').selectedIndex].text}
-    </div>
-  `;
-  
-  document.getElementById('dlv-order-confirm-modal').classList.remove('active');
-  document.getElementById('dlv-payment-modal').classList.add('active');
+  try {
+    // ১. টোটাল বিল চেক করা
+    const totalEl = document.getElementById('confirm-total');
+    if (!totalEl) return alert("এরর: confirm-total আইডি খুঁজে পাওয়া যায়নি!");
+    
+    const finalTotal = totalEl.innerText.replace('₹', '').trim();
+
+    // ২. অ্যাড্রেস চেক করা (যদি customerAddresses খালি থাকে)
+    let addressText = "কোনো অ্যাড্রেস পাওয়া যায়নি";
+    if (typeof customerAddresses !== 'undefined' && customerAddresses.length > 0) {
+        addressText = customerAddresses[customerAddresses.length - 1].text.substring(0, 30) + "...";
+    } else {
+        console.warn("customerAddresses খালি বা ডিফাইন করা নেই!");
+    }
+
+    // ৩. ডেলিভারি টাইম চেক করা
+    const timeSelect = document.getElementById('confirm-delivery-time');
+    const timeText = timeSelect ? timeSelect.options[timeSelect.selectedIndex].text : "N/A";
+
+    // ৪. পেমেন্ট মডালের এলিমেন্টগুলো আপডেট করা (নাল চেক সহ)
+    const payAmount = document.getElementById('pay-modal-amount');
+    const payWallet = document.getElementById('pay-wallet-bal');
+    const checkoutSummary = document.getElementById('checkout-summary');
+
+    if (payAmount) payAmount.innerText = `₹${parseFloat(finalTotal).toFixed(2)}`;
+    if (payWallet) payWallet.innerText = `₹${(globalUserData.walletBalance || 0).toFixed(2)}`;
+    
+    if (checkoutSummary) {
+        checkoutSummary.innerHTML = `
+          <div style="background:#e8f0fe; padding:10px; border-radius:6px;">
+            <b>📍 ডেলিভারি:</b> ${addressText}<br>
+            <b>⏱️ টাইম:</b> ${timeText}
+          </div>
+        `;
+    }
+
+    // ৫. মডাল চেঞ্জ করা
+    const confirmModal = document.getElementById('dlv-order-confirm-modal');
+    if (confirmModal) confirmModal.classList.remove('active');
+
+    const paymentModal = document.getElementById('dlv-payment-modal');
+    if (paymentModal) {
+        paymentModal.classList.add('active');
+    } else {
+        alert("🚨 পেমেন্ট মডাল (dlv-payment-modal) আপনার HTML-এ নেই! দয়া করে চেক করুন।");
+    }
+
+  } catch (error) {
+    console.error("❌ Confirm Button Error:", error);
+    alert("অর্ডার কনফার্ম করতে সমস্যা হয়েছে! এরর: " + error.message);
+  }
 };
   // ২. পেমেন্ট সিলেক্ট করার পর অর্ডার সেভ করা
   window.finalizeSmartCartOrder = async function(paymentMethod) {
