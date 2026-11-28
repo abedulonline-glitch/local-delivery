@@ -1900,8 +1900,11 @@
     <p style="font-size: 12px; color: #666; margin-bottom: 10px;">ম্যাপে পিন ধরে টেনে (Drag) আপনার দোকানের সঠিক লোকেশন সেট করুন।</p>
     
     <div id="shop-map-container" style="height: 250px; width: 100%; border-radius: 8px; border: 1px solid #ccc; z-index: 1;"></div>
-    
-    <!-- ম্যাপ কন্ট্রোল বাটন -->
+        <div id="shop-location-pin-display" style="font-size: 12px; font-weight: bold; color: #d93025; margin: 8px 0; text-align: center;">
+        পিনকোড: লোড হচ্ছে...
+    </div>
+   
+      <!-- ম্যাপ কন্ট্রোল বাটন -->
     <div style="display: flex; gap: 8px; margin-top: 8px;">
       <button class="mp-btn" style="margin: 0; padding: 6px; font-size: 12px; background: #e8f0fe; color: var(--mp-primary); flex: 1;" onclick="getShopCurrentLocation()">📍 আমার লোকেশন</button>
       <button id="shop-btn-satellite" class="mp-btn" style="margin: 0; padding: 6px; font-size: 12px; background: #f0f2f5; color: #333; flex: 1;" onclick="toggleShopMapLayer()">🛰️ স্যাটেলাইট</button>
@@ -4178,23 +4181,64 @@ window.openShopLocationModal = function() {
 };
 
 // ২. পিন সেট করা (ড্র্যাগেবল)
-function setShopMarker(latLng) {
-  if (shopMarker) shopMap.removeLayer(shopMarker);
-  
-  // ড্র্যাগেবল মার্কার তৈরি
-  shopMarker = L.marker(latLng, { draggable: true }).addTo(shopMap);
-  shopLatLng = latLng;
-  
-  document.getElementById('shop-map-status').innerHTML = '✅ লোকেশন সিলেক্ট করা হয়েছে';
-  document.getElementById('shop-map-status').style.color = 'var(--mp-success)';
+  // ২. পিন সেট করা (ড্র্যাগেবল)
+  function setShopMarker(latLng) {
+    if (shopMarker) shopMap.removeLayer(shopMarker);
+    
+    // ড্র্যাগেবল মার্কার তৈরি
+    shopMarker = L.marker(latLng, { draggable: true }).addTo(shopMap);
+    shopLatLng = latLng;
+    
+    document.getElementById('shop-map-status').innerHTML = '✅ লোকেশন সিলেক্ট করা হয়েছে';
+    document.getElementById('shop-map-status').style.color = 'var(--mp-success)';
 
-  // পিন টেনে সরালে (Drag) কো-অর্ডিনেট আপডেট হবে
-  shopMarker.on('dragend', function() {
-    const position = shopMarker.getLatLng();
-    shopLatLng = position;
-    document.getElementById('shop-map-status').innerHTML = '✅ লোকেশন আপডেট করা হয়েছে';
-  });
-}
+    // 🚀 নতুন: পিনকোড খোঁজা শুরু করা
+    fetchPinCodeForShop(latLng.lat, latLng.lng);
+
+    // পিন টেনে সরালে (Drag) কো-অর্ডিনেট আপডেট হবে
+    shopMarker.on('dragend', function() {
+      const position = shopMarker.getLatLng();
+      shopLatLng = position;
+      document.getElementById('shop-map-status').innerHTML = '✅ লোকেশন আপডেট করা হয়েছে';
+      // 🚀 নতুন: ড্র্যাগ করার পরও পুনরায় পিনকোড খুঁজবে
+      fetchPinCodeForShop(position.lat, position.lng);
+    });
+  }
+
+  // 🚀 নতুন ফাংশন: OpenStreetMap API দিয়ে পিনকোড বের করা
+  async function fetchPinCodeForShop(lat, lng) {
+    const pinDisplay = document.getElementById('shop-location-pin-display');
+    if(pinDisplay) {
+        pinDisplay.innerText = "🔍 পিনকোড খোঁজা হচ্ছে...";
+        pinDisplay.style.color = "#1a73e8";
+    }
+    
+    try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+        const data = await res.json();
+        
+        if (data && data.address && data.address.postcode) {
+            window.currentShopPinCode = data.address.postcode;
+            if(pinDisplay) {
+                pinDisplay.innerText = `📍 অটোমেটিক পিনকোড: ${data.address.postcode}`;
+                pinDisplay.style.color = "#0f9d58";
+            }
+        } else {
+            window.currentShopPinCode = "000000"; // পিন না পেলে ডিফল্ট
+            if(pinDisplay) {
+                pinDisplay.innerText = `⚠️ পিনকোড পাওয়া যায়নি (ডিফল্ট: 000000)`;
+                pinDisplay.style.color = "#f9a825";
+            }
+        }
+    } catch(e) {
+        console.error("Pin fetch error:", e);
+        window.currentShopPinCode = "000000";
+        if(pinDisplay) {
+            pinDisplay.innerText = `❌ এরর! পিনকোড খোঁজা যাচ্ছে না।`;
+            pinDisplay.style.color = "#d93025";
+        }
+    }
+  }
 
 // ৩. ইউজারের কারেন্ট লোকেশন নেওয়া
 window.getShopCurrentLocation = function() {
@@ -4240,48 +4284,55 @@ window.toggleShopMapLayer = function() {
 };
 
 // ৫. দোকানের লোকেশন সেভ করা
-window.saveShopLocation = async function() {
-  if (!shopLatLng) {
-    alert("দয়া করে ম্যাপে একটি পিন সেট করুন!");
-    return;
-  }
+  // ৫. দোকানের লোকেশন সেভ করা
+  window.saveShopLocation = async function() {
+    if (!shopLatLng) {
+      alert("দয়া করে ম্যাপে একটি পিন সেট করুন!");
+      return;
+    }
 
-  try {
-    // ইউজার প্রোফাইলে লোকেশন আপডেট
-    await updateDoc(doc(db, "users", currentUser.uid), {
-      lat: shopLatLng.lat,
-      lng: shopLatLng.lng
-    });
+    try {
+      // 🚀 যদি পিনকোড ফেচ না হয়ে থাকে, তবে ডিফল্ট 000000 সেভ হবে
+      const finalPinCode = window.currentShopPinCode || "000000";
 
-    // 🚀 গুরুত্বপূর্ণ: দোকানের সব প্রোডাক্টেও নতুন লোকেশন আপডেট করা
-    const myProductsQ = query(collection(db, "products"), where("shopId", "==", currentUser.uid));
-    const myProductsSnap = await getDocs(myProductsQ);
-    
-    const updates = [];
-    myProductsSnap.forEach(pDoc => {
-      updates.push(updateDoc(doc(db, "products", pDoc.id), {
-        shopLat: shopLatLng.lat,
-        shopLng: shopLatLng.lng
-      }));
-    });
-    await Promise.all(updates);
+      // ইউজার প্রোফাইলে লোকেশন এবং পিনকোড আপডেট
+      await updateDoc(doc(db, "users", currentUser.uid), {
+        lat: shopLatLng.lat,
+        lng: shopLatLng.lng,
+        pinCode: finalPinCode // 🚀 নতুন: পিনকোড সেভ করা হচ্ছে
+      });
 
-    // লোকাল ডেটা আপডেট
-    globalUserData.lat = shopLatLng.lat;
-    globalUserData.lng = shopLatLng.lng;
+      // 🚀 গুরুত্বপূর্ণ: দোকানের সব প্রোডাক্টেও নতুন লোকেশন ও পিনকোড আপডেট করা
+      const myProductsQ = query(collection(db, "products"), where("shopId", "==", currentUser.uid));
+      const myProductsSnap = await getDocs(myProductsQ);
+      
+      const updates = [];
+      myProductsSnap.forEach(pDoc => {
+        updates.push(updateDoc(doc(db, "products", pDoc.id), {
+          shopLat: shopLatLng.lat,
+          shopLng: shopLatLng.lng,
+          shopPinCode: finalPinCode // 🚀 প্রোডাক্টেও পিনকোড আপডেট
+        }));
+      });
+      await Promise.all(updates);
 
-    alert("🎉 দোকানের লোকেশন সফলভাবে সেভ হয়েছে!");
-    document.getElementById('dlv-shop-location-modal').classList.remove('active');
-    
-    // UI আপডেট
-    document.getElementById('shop-location-text').innerHTML = `<span style="color:var(--mp-success);">✅ লোকেশন সেট করা আছে</span>`;
+      // লোকাল ডেটা আপডেট
+      globalUserData.lat = shopLatLng.lat;
+      globalUserData.lng = shopLatLng.lng;
+      globalUserData.pinCode = finalPinCode;
 
-  } catch (e) {
-    console.error(e);
-    alert("লোকেশন সেভ করতে সমস্যা হয়েছে!");
-  }
-};
-  // ১. অ্যাডমিনের মাস্টার প্রোডাক্ট লোড করা (স্মার্ট সিঙ্কসহ)
+      alert(`🎉 দোকানের লোকেশন এবং পিনকোড (${finalPinCode}) সফলভাবে সেভ হয়েছে!`);
+      document.getElementById('dlv-shop-location-modal').classList.remove('active');
+      
+      // UI আপডেট
+      document.getElementById('shop-location-text').innerHTML = `<span style="color:var(--mp-success);">✅ লোকেশন সেট করা আছে (পিন: ${finalPinCode})</span>`;
+
+    } catch (e) {
+      console.error(e);
+      alert("লোকেশন সেভ করতে সমস্যা হয়েছে!");
+    }
+  };
+  
 // ১. অ্যাডমিনের মাস্টার প্রোডাক্ট লোড করা (স্মার্ট সিঙ্ক ও এডিট বাটনসহ)
 window.openAddProductModal = function() {
   document.getElementById('dlv-catalog-modal').classList.add('active');
