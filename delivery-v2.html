@@ -5047,14 +5047,7 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>`;
           } 
           
-          // 🚀 assigned অথবা picked_up স্টেটাসের জন্য UI (ডেলিভারি বয়ের জন্য)
-else if ((order.status === 'assigned' || order.status === 'picked_up') && order.deliveryBoyId === currentUser.uid) {
-  hasActiveOrder = true;
-  
-  // ম্যাপের লিংক তৈরি
-  let mapUrl = `https://www.google.com/maps/dir/?api=1&origin=${order.shopLat || 0},${order.shopLng || 0}&destination=${order.lat || 0},${order.lng || 0}`;
-
-  // 🚀 assigned অথবা picked_up স্টেটাসের জন্য UI (ডেলিভারি বয়ের জন্য)
+            // 🚀 assigned অথবা picked_up স্টেটাসের জন্য UI (ডেলিভারি বয়ের জন্য)
 else if ((order.status === 'assigned' || order.status === 'picked_up') && order.deliveryBoyId === currentUser.uid) {
   hasActiveOrder = true;
   
