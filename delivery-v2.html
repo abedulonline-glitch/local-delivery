@@ -2744,6 +2744,7 @@ let currentCategory = 'all'; // 🚀 এই লাইনটি যোগ কর�
       subtotalEl.innerText = '₹0.00';
       grandTotalEl.innerText = '₹0.00';
       document.getElementById('cart-delivery-charge').innerText = '₹0.00';
+      window.currentCartDeliveryCharge = 0; // 🚀 কার্ট খালি হলে ভ্যালু ০ করে দেওয়া
       return;
     }
 
@@ -2859,7 +2860,7 @@ let currentCategory = 'all'; // 🚀 এই লাইনটি যোগ কর�
 
     tbody.innerHTML = html;
 
-    // ৬. ডেলিভারি চার্জ ক্যালকুলেশন (আগের মতোই)
+    // ৬. ডেলিভারি চার্জ ক্যালকুলেশন
     const deliveryMode = document.getElementById('cart-delivery-time').value;
     const conf = globalSettings.delivery || { baseCharge: 15, perKmCharge: 2, perKgCharge: 2, urgentCharge: 15, isGlobalFree: false };
 
@@ -2876,6 +2877,9 @@ let currentCategory = 'all'; // 🚀 এই লাইনটি যোগ কর�
 
     finalDeliveryCharge = Math.ceil(finalDeliveryCharge);
     if (finalDeliveryCharge < 0) finalDeliveryCharge = 0;
+
+    // 🚀 নতুন: গ্লোবাল ভ্যারিয়েবলে ডেলিভারি চার্জ সেভ করা
+    window.currentCartDeliveryCharge = finalDeliveryCharge; 
 
     subtotalEl.innerText = `₹${subtotal.toFixed(2)}`;
     document.getElementById('cart-delivery-charge').innerText = `₹${finalDeliveryCharge.toFixed(2)}`;
@@ -3067,7 +3071,8 @@ window.finalizeOrderAndPay = function() {
 
           items: shopItems,
           price: shopTotal,
-          deliveryCharge: finalTotal - shopTotal, 
+                   // 🚀 ফিক্স: সরাসরি ক্যালকুলেটেড ডেলিভারি চার্জ ব্যবহার করা
+          deliveryCharge: window.currentCartDeliveryCharge || 0, 
           totalPaidByCustomer: finalTotal, 
           otp: otp,
           pickupOtp: Math.floor(1000 + Math.random() * 9000).toString(), 
@@ -7147,7 +7152,11 @@ window.clearImageSearch = function() {
   };
 
   async function highlightManagerTerritories(pins) {
-    if (!managerMap) return;
+    if (!managerMap) {
+        setTimeout(() => highlightManagerTerritories(pins), 500); // ম্যাপ তৈরি না হলে ৫০০ মিলিসেকেন্ড পর আবার চেষ্টা করবে
+        return;
+    }
+    // ... বাকি কোড ...
     territoryPolygons.forEach(poly => managerMap.removeLayer(poly));
     territoryPolygons = [];
 
