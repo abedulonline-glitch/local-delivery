@@ -248,15 +248,6 @@
     .no-print { display: none !important; }
   }
 
-/* 🚀 নতুন বাইক আইকন */
-.dlv-bike-icon svg {
-    width: 35px;
-    height: 35px;
-    filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.4));
-    transition: transform 0.8s ease-in-out;
-    transform-origin: center center;
-}
-  
 </style>
 </head>
 <body>
@@ -6714,14 +6705,6 @@ let trackUnsubscribe = null;
 let routeLine = null; 
 let osrmRouteData = null; 
 
-// 🚀 দুইটি পয়েন্টের মধ্যেকার অ্যাঙ্গেল বের করার ফাংশন
-function getBearing(lat1, lon1, lat2, lon2) {
-    const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
-    const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
-              Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
-    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; // ডিগ্রি (0-360)
-}
-
 window.openTrackModal = function(orderId) {
   document.getElementById('dlv-track-modal').classList.add('active');
   
@@ -6785,148 +6768,137 @@ window.openTrackModal = function(orderId) {
       if(trackInterval) clearInterval(trackInterval);
       
       trackInterval = setInterval(async () => {
-          let currentLat, currentLng;
-          let bearing = 0; 
+    let currentLat, currentLng;
+    let bearing = 0; // 🚀 অ্যাঙ্গেল সেভ করার জন্য
 
-          if (order.status === 'delivered') {
-              currentLat = order.lat;
-              currentLng = order.lng;
-              document.getElementById('track-eta').innerText = `ডেলিভারি সম্পন্ন`;
-          } 
-          else if (order.isOfflineTracking) {
-              const speed = order.fakeSpeed || 20;
-              const startLat = order.shopLat;
-              const startLng = order.shopLng;
-              const endLat = order.lat;
-              const endLng = order.lng;
+    if (order.status === 'delivered') {
+        currentLat = order.lat;
+        currentLng = order.lng;
+        document.getElementById('track-eta').innerText = `ডেলিভারি সম্পন্ন`;
+    } 
+    else if (order.isOfflineTracking) {
+        const speed = order.fakeSpeed || 20;
+        const startLat = order.shopLat;
+        const startLng = order.shopLng;
+        const endLat = order.lat;
+        const endLng = order.lng;
 
-              if(startLat && endLat) {
-                  try {
-                      if(order.status === 'assigned') {
-                          currentLat = startLat;
-                          currentLng = startLng;
-                          document.getElementById('track-eta').innerText = `দোকানে অপেক্ষা করছে`;
-                      } else {
-                          if(!osrmRouteData) {
-                              const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`);
-                              const data = await res.json();
-                              if(data.routes && data.routes.length > 0) {
-                                  let routeCoords = data.routes[0].geometry.coordinates; 
-                                  routeCoords.push([endLng, endLat]); 
-                                  osrmRouteData = routeCoords;
-                                  
-                                  if(!routeLine) {
-                                      const latLngs = osrmRouteData.map(coord => [coord[1], coord[0]]);
-                                      routeLine = L.polyline(latLngs, {color: '#1a73e8', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(liveTrackMap);
-                                  }
-                              }
-                          }
+        if(startLat && endLat) {
+            try {
+                if(order.status === 'assigned') {
+                    currentLat = startLat;
+                    currentLng = startLng;
+                    document.getElementById('track-eta').innerText = `দোকানে অপেক্ষা করছে`;
+                } else {
+                    if(!osrmRouteData) {
+                        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`);
+                        const data = await res.json();
+                        if(data.routes && data.routes.length > 0) {
+                            let routeCoords = data.routes[0].geometry.coordinates; 
+                            routeCoords.push([endLng, endLat]); 
+                            osrmRouteData = routeCoords;
+                            
+                            if(!routeLine) {
+                                const latLngs = osrmRouteData.map(coord => [coord[1], coord[0]]);
+                                routeLine = L.polyline(latLngs, {color: '#1a73e8', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(liveTrackMap);
+                            }
+                        }
+                    }
 
-                          if(osrmRouteData) {
-                              const route = osrmRouteData;
-                              const totalPoints = route.length;
-                              
-                              const startTime = order.trackingUpdatedAt ? order.trackingUpdatedAt.toMillis() : Date.now();
-                              const timePassedSec = (Date.now() - startTime) / 1000;
-                              const R = 6371; 
-                              
-                              let totalDistance = 0;
-                              for (let i = 0; i < totalPoints - 1; i++) {
-                                  const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
-                                  const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
-                                  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
-                                  totalDistance += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                              }
+                    if(osrmRouteData) {
+                        const route = osrmRouteData;
+                        const totalPoints = route.length;
+                        
+                        const startTime = order.trackingUpdatedAt ? order.trackingUpdatedAt.toMillis() : Date.now();
+                        const timePassedSec = (Date.now() - startTime) / 1000;
+                        const R = 6371; 
+                        
+                        let totalDistance = 0;
+                        for (let i = 0; i < totalPoints - 1; i++) {
+                            const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
+                            const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
+                            const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+                            totalDistance += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                        }
 
-                              let coveredDistance = (speed * timePassedSec) / 3600;
-                              let remainingDist = Math.max(0, totalDistance - coveredDistance);
-                              let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
-                              
-                              if (remainingDist <= (speed/60)) {
-                                  document.getElementById('track-eta').innerText = `পৌঁছে গেছেন!`;
-                                  currentLat = endLat;
-                                  currentLng = endLng;
-                              } else {
-                                  document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
+                        let coveredDistance = (speed * timePassedSec) / 3600;
+                        let remainingDist = Math.max(0, totalDistance - coveredDistance);
+                        let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
+                        
+                        if (remainingDist <= (speed/60)) {
+                            document.getElementById('track-eta').innerText = `পৌঁছে গেছেন!`;
+                            currentLat = endLat;
+                            currentLng = endLng;
+                        } else {
+                            document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
 
-                                  let targetDist = coveredDistance;
-                                  let distAcc = 0;
-                                  let currentIdx = 0;
-                                  
-                                  for (let i = 0; i < totalPoints - 1; i++) {
-                                      const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
-                                      const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
-                                      const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
-                                      const segDist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                                      
-                                      if(distAcc + segDist >= targetDist) {
-                                          currentIdx = i;
-                                          break;
-                                      }
-                                      distAcc += segDist;
-                                  }
-                                  
-                                  currentLat = route[currentIdx][1];
-                                  currentLng = route[currentIdx][0];
+                            let targetDist = coveredDistance;
+                            let distAcc = 0;
+                            let currentIdx = 0;
+                            
+                            for (let i = 0; i < totalPoints - 1; i++) {
+                                const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
+                                const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
+                                const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+                                const segDist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                                
+                                if(distAcc + segDist >= targetDist) {
+                                    currentIdx = i;
+                                    break;
+                                }
+                                distAcc += segDist;
+                            }
+                            
+                            currentLat = route[currentIdx][1];
+                            currentLng = route[currentIdx][0];
 
-                                  // 🚀 অ্যাঙ্গেল (Bearing) বের করা
-                                  if (currentIdx < totalPoints - 1) {
-                                      const nextLat = route[currentIdx + 1][1];
-                                      const nextLng = route[currentIdx + 1][0];
-                                      bearing = getBearing(currentLat, currentLng, nextLat, nextLng);
-                                  }
-                              }
-                          }
-                      }
-                  } catch (e) {
-                      console.log("OSRM Routing Error:", e);
-                      const ratio = Math.min(1, Math.max(0, (Date.now() - (order.trackingUpdatedAt?.toMillis() || Date.now())) / (30 * 60 * 1000))); 
-                      currentLat = startLat + (endLat - startLat) * ratio;
-                      currentLng = startLng + (endLng - startLng) * ratio;
-                  }
-              }
-          } else {
-              currentLat = order.boyLat || order.shopLat;
-              currentLng = order.boyLng || order.shopLng;
-              document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
-          }
+                            // 🚀 অ্যাঙ্গেল (Bearing) বের করা
+                            if (currentIdx < totalPoints - 1) {
+                                const nextLat = route[currentIdx + 1][1];
+                                const nextLng = route[currentIdx + 1][0];
+                                bearing = getBearing(currentLat, currentLng, nextLat, nextLng);
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                console.log("OSRM Routing Error:", e);
+                const ratio = Math.min(1, Math.max(0, (Date.now() - (order.trackingUpdatedAt?.toMillis() || Date.now())) / (30 * 60 * 1000))); 
+                currentLat = startLat + (endLat - startLat) * ratio;
+                currentLng = startLng + (endLng - startLng) * ratio;
+            }
+        }
+    } else {
+        currentLat = order.boyLat || order.shopLat;
+        currentLng = order.boyLng || order.shopLng;
+        document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
+    }
 
-          // 🛵 মার্কার আপডেট (CSS রোটেশন সহ নতুন SVG)
-          if (currentLat && currentLng) {
-              if(deliveryMarker) {
-                  deliveryMarker.setLatLng([currentLat, currentLng]);
-                  const iconEl = deliveryMarker.getElement();
-                  if (iconEl) {
-                      const innerDiv = iconEl.querySelector('.dlv-bike-icon');
-                      if (innerDiv) {
-                          // 🚀 আইকনটি রাস্তার দিক অনুযায়ী ঘোরানো
-                          innerDiv.style.transform = `rotate(${bearing}deg)`;
-                      }
-                  }
-              } else {
-                  // 🚀 নতুন চালকসহ বাইক SVG আইকন
-                  const bikeSvg = `
-                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M5 17C5 18.6569 6.34315 20 8 20C9.65685 20 11 18.6569 11 17C11 15.3431 9.65685 14 8 14C6.34315 14 5 15.3431 5 17Z" fill="#333" stroke="#fff" stroke-width="1.5"/>
-                      <path d="M19 17C19 18.6569 20.3431 20 22 20C23.6569 20 25 18.6569 25 17C25 15.3431 23.6569 14 22 14C20.3431 14 19 15.3431 19 17Z" fill="#333" stroke="#fff" stroke-width="1.5" transform="translate(-2, 0)"/>
-                      <path d="M11 17L19 17" stroke="#333" stroke-width="2" stroke-linecap="round"/>
-                      <path d="M8 14L12 8H18L22 14" stroke="#333" stroke-width="2" stroke-linejoin="round" fill="#FFC107"/>
-                      <rect x="14" y="6" width="4" height="3" rx="1" fill="#FF5252"/> <!-- প্যাকেজ বক্স -->
-                      <circle cx="12" cy="5" r="2.5" fill="#2196F3"/> <!-- চালকের মাথা -->
-                    </svg>
-                  `;
-                  
-                  deliveryMarker = L.marker([currentLat, currentLng], {
-                      icon: L.divIcon({ 
-                          html: `<div class="dlv-bike-icon" style="transform: rotate(${bearing}deg);">${bikeSvg}</div>`, 
-                          className: 'custom-icon', 
-                          iconSize: [35, 35],
-                          iconAnchor: [17, 17] // আইকন যাতে রাস্তার ঠিক মাঝখানে থাকে
-                      })
-                  }).addTo(liveTrackMap);
-              }
-          }
-      }, 3000); // 🚀 এখানে 3000 সঠিকভাবে বসানো হয়েছে
+    // 🛵 মার্কার আপডেট (CSS রোটেশন সহ)
+    if (currentLat && currentLng) {
+        if(deliveryMarker) {
+            deliveryMarker.setLatLng([currentLat, currentLng]);
+            // 🚀 আইকনটি রাস্তার দিক অনুযায়ী ঘোরানো (Transition দিয়ে স্মুথ করা হয়েছে)
+            const iconEl = deliveryMarker.getElement();
+            if (iconEl) {
+                const innerDiv = iconEl.querySelector('.dlv-bike-icon');
+                if (innerDiv) {
+                    innerDiv.style.transform = `rotate(${bearing}deg)`;
+                }
+            }
+        } else {
+            deliveryMarker = L.marker([currentLat, currentLng], {
+                // 🚀 আইকনে ক্লাস যোগ করা হলো যাতে JS দিয়ে ঘোরানো যায়
+                icon: L.divIcon({ 
+                    html: `<div class="dlv-bike-icon" style="font-size:26px; filter: drop-shadow(0 0 3px rgba(0,0,0,0.5)); transition: transform 0.8s ease-in-out; transform: rotate(${bearing}deg);">🛵</div>`, 
+                    className: 'custom-icon', 
+                    iconSize: [30, 30] 
+                })
+            }).addTo(liveTrackMap);
+        }
+    }
+}, 3000);
+       
     });
   }, 300);
 };
@@ -6935,7 +6907,7 @@ window.closeTrackModal = function() {
     document.getElementById('dlv-track-modal').classList.remove('active');
     if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
     if(trackInterval) { clearInterval(trackInterval); trackInterval = null; }
-    if(trackUnsubscribe) { trackUnsubscribe(); trackInterval = null; } // এখানে trackUnsubscribe() হবে
+    if(trackUnsubscribe) { trackUnsubscribe(); trackUnsubscribe = null; }
     if(deliveryMarker) { deliveryMarker = null; }
     if(routeLine) { routeLine = null; }
     osrmRouteData = null; 
