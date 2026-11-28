@@ -6891,20 +6891,7 @@ window.closeTrackModal = function() {
 };
 
       
-              
-
-// মডাল বন্ধ করার ফাংশন (মেমরি লিক ঠেকাতে)
-window.closeTrackModal = function() {
-    document.getElementById('dlv-track-modal').classList.remove('active');
-    if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
-    if(trackInterval) { clearInterval(trackInterval); trackInterval = null; }
-    if(trackUnsubscribe) { trackUnsubscribe(); trackUnsubscribe = null; }
-    if(deliveryMarker) { deliveryMarker = null; }
-};
-
-
-
-  // ৩. কাস্টমারের অর্ডার লিস্টে ট্র্যাকিং আপডেট (onSnapshot)
+   // ৩. কাস্টমারের অর্ডার লিস্টে ট্র্যাকিং আপডেট (onSnapshot)
   // আপনার openCustomerOrdersModal ফাংশনে onSnapshot এর ভেতরে নিচের লজিকটি বসাতে হবে।
   // (আপনি যদি পুরো ফাংশনটি রিপ্লেস করতে চান তবে জানাবেন, আপাতত শুধু ভেতরের অংশ দেখুন)
 
