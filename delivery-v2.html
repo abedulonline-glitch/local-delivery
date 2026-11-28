@@ -6684,10 +6684,10 @@ window.searchPinUsers = async function() {
 
  
  // ==================== SMART TRACKING & AI LOGIC (PART 4) ====================
+// ==================== SMART TRACKING & AI LOGIC (PART 4) ====================
 let liveTrackMap = null;
 let trackInterval = null;
 let deliveryMarker = null;
-let routeLine = null;
 
 window.openTrackModal = function(orderId) {
   document.getElementById('dlv-track-modal').classList.add('active');
@@ -6695,13 +6695,18 @@ window.openTrackModal = function(orderId) {
   // ম্যাপ রিসেট
   if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
   if(trackInterval) { clearInterval(trackInterval); trackInterval = null; }
+  if(deliveryMarker) { deliveryMarker = null; }
 
+  // 🚀 ম্যাপ লোড হওয়ার সময় একটু অপেক্ষা করতে হবে যাতে মডাল পুরোপুরি ওপেন হয়
   setTimeout(() => {
     liveTrackMap = L.map('live-track-map').setView([22.5726, 88.3639], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap'
     }).addTo(liveTrackMap);
-  }, 200);
+    
+    // 🚀 ম্যাপের সাইজ ফিক্স (Modal এর ভেতরে ম্যাপ ঠিকমতো দেখানোর জন্য)
+    setTimeout(() => { liveTrackMap.invalidateSize(); }, 400);
+  }, 300);
 
   onSnapshot(doc(db, "orders", orderId), (docSnap) => {
     if(!docSnap.exists() || !liveTrackMap) return;
@@ -6719,28 +6724,62 @@ window.openTrackModal = function(orderId) {
         delayBox.classList.add('mp-hidden');
     }
 
-    // ৩. ম্যাপে দোকান ও কাস্টমারের লোকেশন বসানো
-    if (order.shopLat && order.shopLng && !document.getElementById('shop-marker-track')) {
+    // 🚀 ৩. আপনার চাহিদা অনুযায়ী মার্কার লজিক
+    // যদি মাল পিকআপ হয়ে যায় (picked_up) বা ডেলিভারি হয়ে যায় (delivered), তবে দোকানের মার্কার সরিয়ে নেওয়া হবে
+    const shopMarkerEl = document.getElementById('shop-marker-track');
+    if (order.status === 'picked_up' || order.status === 'delivered') {
+        if (shopMarkerEl && shopMarkerEl._leaflet_id) {
+            // মার্কারটি রিমুভ করা (লজিক নিচে)
+            liveTrackMap.eachLayer(function (layer) {
+                if (layer.options && layer.options.icon && layer.options.icon.options.html.includes('🏪')) {
+                    liveTrackMap.removeLayer(layer);
+                }
+            });
+        }
+    } else if (order.shopLat && order.shopLng && !shopMarkerEl) {
+        // যদি এখনো পিকআপ না হয়, তবে দোকানের মার্কার দেখাবে
         L.marker([order.shopLat, order.shopLng], {
-            icon: L.divIcon({ html: '<div id="shop-marker-track" style="font-size:20px;">🏪</div>', className: 'custom-icon', iconSize: [30, 30] })
+            icon: L.divIcon({ html: '<div id="shop-marker-track" style="font-size:24px;">🏪</div>', className: 'custom-icon', iconSize: [30, 30] })
         }).addTo(liveTrackMap).bindPopup("দোকান");
     }
+
+    // কাস্টমারের মার্কার (সবসময় থাকবে, কারণ কাস্টমার তার বাড়ি দেখতে চায়)
     if (order.lat && order.lng && !document.getElementById('cust-marker-track')) {
         L.marker([order.lat, order.lng], {
-            icon: L.divIcon({ html: '<div id="cust-marker-track" style="font-size:20px;">🏠</div>', className: 'custom-icon', iconSize: [30, 30] })
+            icon: L.divIcon({ html: '<div id="cust-marker-track" style="font-size:24px;">🏠</div>', className: 'custom-icon', iconSize: [30, 30] })
         }).addTo(liveTrackMap).bindPopup("আপনার বাড়ি");
-        
-        // ম্যাপকে দুইজনের মাঝখানে ফিট করা
+    }
+
+    // 🚀 ৪. ম্যাপকে দুইজনের মাঝখানে ফিট করা (দোকান ও বাড়ি)
+    if (order.lat && order.lng) {
         const bounds = L.latLngBounds([[order.shopLat || order.lat, order.shopLng || order.lng], [order.lat, order.lng]]);
         liveTrackMap.fitBounds(bounds, { padding: [50, 50] });
     }
 
-    // ৪. 🚀 AI ট্র্যাকিং এবং ডেলিভারি বয়ের পজিশন আপডেট লজিক
+    // ৫. 🚀 AI ট্র্যাকিং এবং ডেলিভারি বয়ের পজিশন আপডেট লজিক
     if(trackInterval) clearInterval(trackInterval);
     
     trackInterval = setInterval(() => {
         let currentLat, currentLng;
 
+        // 🚀 আপনার চাহিদা: কাস্টমারের বাড়িতে (ডেলিভারি সম্পন্ন হলে) ডিফল্ট লোকেশন দেখাবে
+        if (order.status === 'delivered') {
+            // ডেলিভারি হয়ে গেলে ডেলিভারি বয় আর নড়বে না, কাস্টমারের বাড়িতেই থাকবে
+            currentLat = order.lat;
+            currentLng = order.lng;
+            document.getElementById('track-eta').innerText = `ডেলিভারি সম্পন্ন`;
+            
+            if(deliveryMarker) {
+                deliveryMarker.setLatLng([currentLat, currentLng]);
+            } else {
+                deliveryMarker = L.marker([currentLat, currentLng], {
+                    icon: L.divIcon({ html: '<div style="font-size:24px;">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
+                }).addTo(liveTrackMap);
+            }
+            return; // আর নিচের লজিক রান হবে না
+        }
+
+        // ডেলিভারি বয় চলাচলের লজিক
         if (order.isOfflineTracking) {
             // 🔋 অফলাইন মোড: AI গাণিতিক হিসাব
             const speed = order.fakeSpeed || 20;
@@ -6761,23 +6800,29 @@ window.openTrackModal = function(orderId) {
                 const startTime = order.trackingUpdatedAt ? order.trackingUpdatedAt.toMillis() : Date.now();
                 const timePassedSec = (Date.now() - startTime) / 1000;
                 
-                // অতিক্রান্ত দূরত্ব = (গতি * সময়) / 3600
+                // অতিক্রান্ত দূরত্ব
                 let coveredDistance = (speed * timePassedSec) / 3600;
-                let progress = Math.min(coveredDistance / totalDistance, 1); // ০ থেকে ১ এর মধ্যে
+                let progress = Math.min(coveredDistance / totalDistance, 1); 
 
-                // ইন্টারপোলেশন করে বর্তমান পজিশন বের করা
+                // ইন্টারপোলেশন
                 currentLat = startLat + (endLat - startLat) * progress;
                 currentLng = startLng + (endLng - startLng) * progress;
 
-                // ETA আপডেট
+                // ETA
                 let remainingDist = totalDistance - coveredDistance;
                 let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
                 document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
             }
         } else {
             // 🟢 অনলাইন মোড: আসল লোকেশন
-            currentLat = order.boyLat;
-            currentLng = order.boyLng;
+            // 🚀 যদি ডেলিভারি বয় পিকআপ না করে থাকে, তবে সে দোকানের দিকেই আছে
+            if (order.status === 'assigned' && order.shopLat && !order.boyLat) {
+                currentLat = order.shopLat;
+                currentLng = order.shopLng;
+            } else {
+                currentLat = order.boyLat || order.shopLat;
+                currentLng = order.boyLng || order.shopLng;
+            }
             document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
         }
 
@@ -6787,12 +6832,20 @@ window.openTrackModal = function(orderId) {
                 deliveryMarker.setLatLng([currentLat, currentLng]);
             } else {
                 deliveryMarker = L.marker([currentLat, currentLng], {
-                    icon: L.divIcon({ html: '<div style="font-size:24px;">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
+                    icon: L.divIcon({ html: '<div style="font-size:26px; filter: drop-shadow(0 0 3px rgba(0,0,0,0.5));">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
                 }).addTo(liveTrackMap);
             }
         }
     }, 3000); // প্রতি ৩ সেকেন্ডে আপডেট হবে
   });
+};
+
+// মডাল বন্ধ করার সময় ম্যাপ ও টাইমার ক্লিয়ার করা (মেমরি লিক ঠেকাতে)
+window.closeTrackModal = function() {
+    document.getElementById('dlv-track-modal').classList.remove('active');
+    if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
+    if(trackInterval) { clearInterval(trackInterval); trackInterval = null; }
+    if(deliveryMarker) { deliveryMarker = null; }
 };
 
 window.closeTrackModal = function() {
