@@ -8790,13 +8790,23 @@ window.addWholesaleToCart = function(prodId) {
 };
 
 </script>
-
+    
 <!-- Live Tracking Modal (Customer) -->
 <div id="dlv-track-modal" class="dlv-modal-overlay">
   <div class="dlv-modal-content" style="max-height: 90vh; padding: 15px; overflow-y: auto;">
     <span class="dlv-modal-close" onclick="closeTrackModal()">&times;</span>
     <h3 style="margin-bottom: 15px; color: var(--mp-primary); text-align: center;">📍 লাইভ অর্ডার ট্র্যাকিং</h3>
     
+    <div id="track-delay-box" class="mp-hidden" style="background:#fff3e0; color:#e65100; padding:10px; border-radius:8px; font-size:12px; margin-bottom:10px;"></div>
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+       <div style="font-weight:bold;" id="track-boy-name">ডেলিভারি বয়</div>
+       <div style="font-size:12px; color:#666;">পৌঁছাতে সময়: <span id="track-eta" style="color:var(--mp-primary); font-weight:bold;">--</span></div>
+    </div>
+
+    <div id="live-track-map" style="height: 300px; width: 100%; border-radius: 8px; border: 1px solid #ccc; z-index: 1;"></div>
+  </div>
+</div>
     <!-- 🚀 ডেলিভারি বয়ের প্রোফাইল কার্ড (ছবি ও রেটিং) -->
     <div style="display: flex; align-items: center; gap: 12px; background: #f8f9fa; padding: 10px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #eee;">
         <img id="track-boy-img" src="https://via.placeholder.com/50?text=User" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid var(--mp-primary);">
