@@ -2499,23 +2499,36 @@ await setDoc(doc(db, "users", user.uid), {
       }
       
       let html = '';
-      snap.forEach(doc => {
-        const o = doc.data();
+      
+      // নতুন অর্ডার সবার আগে দেখানোর জন্য সর্ট করা (যদি createdAt থাকে)
+      const ordersArray = [];
+      snap.forEach(docSnap => ordersArray.push({ id: docSnap.id, ...docSnap.data() }));
+      ordersArray.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+      ordersArray.forEach(o => {
         let statusColor = o.status === 'delivered' ? '#0f9d58' : '#f9a825';
-        const orderStatus = o.status ? o.status.toUpperCase() : 'PENDING';
+        let orderStatus = o.status ? o.status.toUpperCase().replace(/_/g, ' ') : 'PENDING';
         const payMethod = o.paymentMethod ? o.paymentMethod.toUpperCase() : 'COD';
         const payStatus = o.paymentStatus || 'pending';
         
-        // ১. OTP ডিসপ্লে (যদি ডেলিভারি না হয়ে থাকে)
-        let otpHtml = '';
-        if(o.status !== 'delivered') {
-          otpHtml = `<div style="background:#e8f0fe; color:#1a73e8; padding:6px; border-radius:4px; font-weight:bold; text-align:center; margin-top:8px;">🔑 OTP: ${o.otp}</div>`;
+        // প্রোডাক্টের নাম সেট করা (Smart Cart হলে মাল্টিপল দেখাবে)
+        let displayProductName = o.productName || 'প্রোডাক্ট';
+        if (o.items && o.items.length > 1) {
+            displayProductName = `${o.items[0].name} + ${o.items.length - 1} টি অন্যান্য`;
+        } else if (o.items && o.items.length === 1) {
+            displayProductName = o.items[0].name;
         }
 
-        // ২. লাইভ ট্র্যাক বাটন (যদি ডেলিভারি বয় বিড বা অ্যাসাইন করে থাকে)
+        // ১. OTP ডিসপ্লে (যদি ডেলিভারি না হয়ে থাকে এবং অ্যাসাইন হয়ে থাকে)
+        let otpHtml = '';
+        if(o.status !== 'delivered' && o.status !== 'bidding' && o.otp) {
+          otpHtml = `<div style="background:#e8f0fe; color:#1a73e8; padding:6px; border-radius:4px; font-weight:bold; text-align:center; margin-top:8px; font-size:12px;">🔑 ডেলিভারি OTP: <span style="font-size:15px; letter-spacing:1px;">${o.otp}</span></div>`;
+        }
+
+        // ২. লাইভ ট্র্যাক বাটন (শুধু assigned এবং picked_up হলে দেখাবে)
         let trackBtnHtml = '';
-        if(o.status === 'bidding' || o.status === 'assigned') {
-          trackBtnHtml = `<button class="mp-btn" style="margin-top:8px; padding:6px; background:var(--mp-primary); color:white; font-size:12px;" onclick="openTrackModal('${doc.id}', ${o.boyLat || null}, ${o.boyLng || null}, ${o.lat || null}, ${o.lng || null})">📍 লাইভ ট্র্যাক করুন</button>`;
+        if(o.status === 'assigned' || o.status === 'picked_up') {
+          trackBtnHtml = `<button class="mp-btn" style="margin-top:8px; padding:8px; background:#0f9d58; color:white; font-size:12px; font-weight:bold;" onclick="openTrackModal('${o.id}')">📍 ডেলিভারি বয় লাইভ ট্র্যাক করুন</button>`;
         }
 
         // ৩. রেটিং ও রিঅর্ডার বাটন (যদি ডেলিভারি সম্পন্ন হয়ে যায়)
@@ -2523,26 +2536,30 @@ await setDoc(doc(db, "users", user.uid), {
         if (o.status === 'delivered') {
            // রেটিং পার্ট
            if(o.rating) {
-              deliveredHtml += `<div style="color: #f9a825; font-size:16px; margin-top:8px; text-align:center;">রেটিং: ${'⭐'.repeat(o.rating)}</div>`;
+              deliveredHtml += `<div style="color: #f9a825; font-size:14px; margin-top:8px; text-align:center;">রেটিং: ${'⭐'.repeat(o.rating)}</div>`;
            } else {
-              deliveredHtml += `<button class="mp-btn" style="margin-top:8px; padding:6px; background:#fef7e0; color:#b06000; font-size:12px;" onclick="openRatingModal('${doc.id}', '${o.deliveryBoyId}')">⭐ রেটিং দিন</button>`;
+              deliveredHtml += `<button class="mp-btn" style="margin-top:8px; padding:6px; background:#fef7e0; color:#b06000; font-size:12px;" onclick="openRatingModal('${o.id}', '${o.deliveryBoyId}')">⭐ রেটিং দিন</button>`;
            }
-           // রিঅর্ডার পার্ট
-           deliveredHtml += `<button class="mp-btn" style="margin-top:5px; padding:6px; background:#f0f2f5; color:#333; font-size:12px;" onclick="placeOrder('${o.productId}', '${o.productName}', ${o.price}, '${o.shopId}', '${o.shopName}')">🔄 আবার অর্ডার করুন</button>`;
+           // রিঅর্ডার পার্ট (সিঙ্গেল প্রোডাক্ট হলেই কেবল কাজ করবে)
+           if(o.productId) {
+              deliveredHtml += `<button class="mp-btn" style="margin-top:5px; padding:6px; background:#f0f2f5; color:#333; font-size:12px;" onclick="placeOrder('${o.productId}', '${o.productName}', ${o.price}, '${o.shopId}', '${o.shopName}')">🔄 আবার অর্ডার করুন</button>`;
+           }
         }
 
         // ফাইনাল কার্ড তৈরি
         html += `
-          <div style="border: 1px solid #eee; border-radius: 8px; padding: 10px; margin-bottom: 10px;">
-            <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;">
-              <span>${o.productName}</span>
-              <span>₹${o.price}</span>
+          <div style="border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px; font-size: 14px;">
+              <span style="color: #333;">${displayProductName}</span>
+              <span style="color: var(--mp-primary);">₹${o.totalAmount || o.price || 0}</span>
             </div>
             <div style="display:flex; justify-content:space-between; font-size:12px; color:#666; margin-bottom:5px;">
-              <span>🏪 ${o.shopName}</span>
-              <span style="color:${statusColor}; font-weight:bold;">${orderStatus}</span>
+              <span>🏪 ${o.shopName || 'দোকান'}</span>
+              <span style="color:${statusColor}; font-weight:bold; font-size: 11px; background: ${statusColor}15; padding: 2px 6px; border-radius: 4px;">${orderStatus}</span>
             </div>
-            <div style="font-size:11px; color:#888;">Pay: ${payMethod} (${payStatus})</div>
+            <div style="font-size:11px; color:#888; border-bottom: 1px dashed #eee; padding-bottom: 5px;">
+              💳 Pay: ${payMethod} (${payStatus})
+            </div>
             
             ${otpHtml}
             ${trackBtnHtml}
@@ -2552,7 +2569,7 @@ await setDoc(doc(db, "users", user.uid), {
       });
       list.innerHTML = html;
     });
-  };
+};
 
   // ৪. স্টক আউট ফিল্টার (কাস্টমারের জন্য)
    // ==================== SMART OPEN MARKET LOGIC ====================
