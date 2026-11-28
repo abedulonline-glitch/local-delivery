@@ -3030,7 +3030,6 @@ window.finalizeOrderAndPay = function() {
 
       for (const shopId in ordersByShop) {
         const shopItems = ordersByShop[shopId];
-        // 🚀 NaN ফিক্স: প্রতিটি আইটেমের দাম সংখ্যা (Number) বানিয়ে যোগ করা হচ্ছে
         const shopTotal = shopItems.reduce((sum, item) => {
             let p = parseFloat(item.price);
             let q = parseFloat(item.qty);
@@ -3043,7 +3042,15 @@ window.finalizeOrderAndPay = function() {
         let currentShopLat = shopItems[0].shopLat || 0;
         let currentShopLng = shopItems[0].shopLng || 0;
 
-               // অ্যাড্রেস ও ডেলিভারি চার্জ বের করা
+        // 🚀 নতুন: দোকানের পিনকোড বের করা (যাতে ম্যানেজার সহজে খুঁজে পায়)
+        let currentShopPin = "000000";
+        try {
+            const shopSnap = await getDoc(doc(db, "users", shopId));
+            if(shopSnap.exists() && shopSnap.data().pinCode) {
+                currentShopPin = shopSnap.data().pinCode;
+            }
+        } catch(e) { console.warn("Shop pin fetch failed"); }
+
         const currentAddress = customerAddresses[customerAddresses.length - 1];
         
         await addDoc(collection(db, "orders"), {
@@ -3054,20 +3061,20 @@ window.finalizeOrderAndPay = function() {
           shopName: currentShopName,
           shopLat: currentShopLat,
           shopLng: currentShopLng,
+          
+          // 🚀 নতুন যোগ করা হলো: shopPinCode
+          shopPinCode: currentShopPin, 
+
           items: shopItems,
           price: shopTotal,
-          
-          // 🚀 এখানে ডেলিভারি চার্জটি ক্যালকুলেট করে সেভ করা হচ্ছে
           deliveryCharge: finalTotal - shopTotal, 
           totalPaidByCustomer: finalTotal, 
-          
           otp: otp,
           pickupOtp: Math.floor(1000 + Math.random() * 9000).toString(), 
           deliveryMode: deliveryMode,
           paymentMethod: paymentMethod,
           status: "pending_shop_accept", 
           createdAt: serverTimestamp(),
-          
           customerAddress: currentAddress.text,
           customerPhone: globalUserData.phone,
           lat: currentAddress.lat,
@@ -6988,23 +6995,16 @@ window.clearImageSearch = function() {
 
     highlightManagerTerritories(pins);
 
-    let myShopIds = [];
-    let deliveryBoysData = [];
-
-    // 🚀 FIX ১: ডেলিভারি বয় এবং দোকানদার খোঁজার লজিক আপডেট করা হলো
-    // (এখন pinCode অথবা managerPins যেকোনো একটি মিললেই ইউজারটি খুঁজে পাবে)
+    // ইউজার লোড ও ম্যাপ মার্কার আপডেট
     const usersQ = query(collection(db, "users")); 
-    
     onSnapshot(usersQ, (snap) => {
       let shops = 0, delivery = 0, customers = 0;
-      myShopIds = [];
-      deliveryBoysData = [];
+      let deliveryBoysData = [];
       let shopLocations = [];
       let deliveryLocations = [];
 
       snap.forEach(docSnap => {
         const u = docSnap.data();
-        
         let isInMyPin = false;
         if (u.pinCode && pins.includes(u.pinCode)) isInMyPin = true;
         if (u.managerPins && u.managerPins.some(p => pins.includes(p))) isInMyPin = true;
@@ -7012,7 +7012,6 @@ window.clearImageSearch = function() {
         if (isInMyPin) {
           if (u.role === 'shopkeeper') {
             shops++;
-            myShopIds.push(docSnap.id); 
             if(u.lat && u.lng) shopLocations.push(u);
           }
           if (u.role === 'delivery') {
@@ -7073,8 +7072,13 @@ window.clearImageSearch = function() {
       }
     });
 
-    // 🚀 FIX ২: ম্যানেজারের অর্ডার লিসেনার (নতুন স্ট্যাটাস pending_shop_accept যোগ করা হলো)
-    const ordersQ = query(collection(db, "orders"), where("status", "in", ["pending_shop_accept", "ready", "bidding", "assigned"]));
+    // 🚀 নতুন: সরাসরি অর্ডারের shopPinCode দিয়ে খোঁজা (Firestore Limit 10)
+    let pinsToQuery = pins.slice(0, 10); 
+    const ordersQ = query(
+      collection(db, "orders"), 
+      where("shopPinCode", "in", pinsToQuery), // সরাসরি পিনকোড দিয়ে ফিল্টার
+      where("status", "in", ["pending_shop_accept", "preparing", "ready", "bidding", "assigned"])
+    );
     
     onSnapshot(ordersQ, (snap) => {
       const liveOrderList = document.getElementById('manager-live-orders');
@@ -7083,13 +7087,11 @@ window.clearImageSearch = function() {
       
       snap.forEach(docSnap => {
         const o = docSnap.data();
-        // চেক করা হচ্ছে অর্ডারটি আমার এলাকার দোকানের কি না
-        if (myShopIds.includes(o.shopId)) {
-          ordersArray.push({ id: docSnap.id, ...o });
-          if (!alertedOrderIds.has(docSnap.id)) {
-            alertedOrderIds.add(docSnap.id);
-            if (!isFirstOrderLoad) hasNewOrder = true;
-          }
+        ordersArray.push({ id: docSnap.id, ...o });
+        
+        if (!alertedOrderIds.has(docSnap.id)) {
+          alertedOrderIds.add(docSnap.id);
+          if (!isFirstOrderLoad) hasNewOrder = true;
         }
       });
       
@@ -7111,8 +7113,6 @@ window.clearImageSearch = function() {
         let orderHtml = '';
         ordersArray.forEach(o => {
           let statusColor = o.status === 'bidding' ? 'var(--mp-warning)' : 'var(--mp-primary)';
-          
-          // 🚀 FIX ৩: নতুন অর্ডার ফরম্যাট অনুযায়ী ডেটা দেখানো (items.length)
           let itemCount = o.items ? o.items.length : 0;
           let orderIdShort = o.masterOrderId ? o.masterOrderId.slice(-4) : o.id.slice(-4);
           
@@ -7121,7 +7121,7 @@ window.clearImageSearch = function() {
               <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:13px;">
                 <span>অর্ডার #${orderIdShort}</span><span>₹${o.price}</span>
               </div>
-              <div style="font-size:11px; color:#666; margin-top:4px;">📦 আইটেম: ${itemCount} টি | পেমেন্ট: ${o.paymentMethod.toUpperCase()}</div>
+              <div style="font-size:11px; color:#666; margin-top:4px;">📦 আইটেম: ${itemCount} টি | পেমেন্ট: ${o.paymentMethod ? o.paymentMethod.toUpperCase() : 'COD'}</div>
               <div style="font-size:11px; color:${statusColor}; font-weight:bold; margin-top:4px;">স্ট্যাটাস: ${o.status.toUpperCase()}</div>
             </div>
           `;
@@ -7132,6 +7132,7 @@ window.clearImageSearch = function() {
       document.getElementById('mgr-pending-orders').innerText = ordersArray.length;
     });
   }
+
   window.setManagerMapView = function(type) {
     if (!managerMap) return;
     if (type === 'satellite') {
