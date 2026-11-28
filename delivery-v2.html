@@ -8841,6 +8841,59 @@ window.addWholesaleToCart = function(prodId) {
 
 </script>
     
+<!-- Live Tracking Modal (Common for Customer & Shopkeeper) -->
+<div id="dlv-track-modal" class="dlv-modal-overlay">
+  <div class="dlv-modal-content" style="max-height: 90vh; padding: 15px; overflow-y: auto;">
+    <span class="dlv-modal-close" onclick="closeTrackModal()">&times;</span>
+    <h3 style="margin-bottom: 15px; color: var(--mp-primary); text-align: center;">📍 লাইভ অর্ডার ট্র্যাকিং</h3>
+    
+    <div id="track-delay-box" class="mp-hidden" style="background:#fff3e0; color:#e65100; padding:10px; border-radius:8px; font-size:12px; margin-bottom:10px;"></div>
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; background: #f8f9fa; padding: 10px; border-radius: 8px;">
+       <div style="font-weight:bold; font-size: 14px;" id="track-boy-name">ডেলিভারি বয়</div>
+       <div style="font-size:12px; color:#666;">পৌঁছাতে সময়: <span id="track-eta" style="color:var(--mp-primary); font-weight:bold;">--</span></div>
+    </div>
+
+    <!-- 🚀 ম্যাপ কন্টেইনার (height অবশ্যই 300px বা তার বেশি হতে হবে) -->
+    <div id="live-track-map" style="height: 350px; width: 100%; border-radius: 8px; border: 1px solid #ccc; z-index: 1;"></div>
+    
+    <p style="text-align: center; font-size: 12px; color: #666; margin-top: 10px;">🛵 ডেলিভারি বয় আপনার দিকে এগিয়ে আসছেন...</p>
+  </div>
+</div>
+    <!-- 🚀 ডেলিভারি বয়ের প্রোফাইল কার্ড (ছবি ও রেটিং) -->
+    <div style="display: flex; align-items: center; gap: 12px; background: #f8f9fa; padding: 10px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #eee;">
+        <img id="track-boy-img" src="https://via.placeholder.com/50?text=User" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid var(--mp-primary);">
+        <div style="flex: 1;">
+            <div id="track-boy-name" style="font-size: 15px; font-weight: bold; color: #333;">ডেলিভারি বয়</div>
+            <div style="font-size: 12px; color: #666; margin-top: 2px;">
+                ⭐ <span id="track-boy-rating">4.8</span> রেটিং | 🛵 ডেলিভারি পার্টনার
+            </div>
+        </div>
+        <button class="mp-btn" style="width: auto; margin: 0; padding: 6px 12px; background: #0f9d58; color: white; font-size: 12px;" onclick="alert('ইন-অ্যাপ কল ফিচারটি পরবর্তী আপডেটে আসছে!')">📞 কল</button>
+    </div>
+
+    <!-- 🚀 AI ডিলে ও স্ট্যাটাস নোটিফিকেশন বক্স -->
+    <div id="track-delay-box" class="mp-hidden" style="background: #fef7e0; color: #b06000; padding: 10px; border-radius: 8px; font-size: 12px; font-weight: bold; margin-bottom: 15px; border: 1px solid #ffe082; text-align: center;">
+        <!-- JS দিয়ে মেসেজ বসবে -->
+    </div>
+
+    <!-- 🚀 ETA এবং AI ট্র্যাকিং স্ট্যাটাস -->
+    <div style="background: #e8f0fe; padding: 12px; border-radius: 8px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 13px; color: #555; font-weight: bold;">⏱️ আনুমানিক সময় (ETA):</span>
+      <span id="track-eta" style="font-size: 16px; font-weight: bold; color: var(--mp-primary);">-- মিনিট</span>
+    </div>
+
+    <!-- Map Container -->
+    <div id="live-track-map" style="height: 250px; width: 100%; border-radius: 10px; border: 1px solid #ccc; z-index: 1; margin-bottom: 10px;"></div>
+    
+    <!-- 🚀 ম্যাপের নিচের স্ট্যাটাস টেক্সট -->
+    <div style="font-size: 12px; color: #666; text-align: center; background: #f0f2f5; padding: 8px; border-radius: 6px;">
+      <div style="margin-bottom: 4px;">🛵 ডেলিভারি বয় আপনার দিকে এগিয়ে আসছেন...</div>
+      <div style="font-size: 11px; color: #1a73e8;">🤖 আমাদের AI ট্র্যাকিং ৯৯% নিখুঁতভাবে ডেলিভারি বয়ের অবস্থান অনুমান করে।</div>
+    </div>
+  </div>
+</div>
+
   <!-- 🚀 Modern POS Billing Modal -->
 <div id="dlv-pos-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#f0f2f5; z-index:10005; flex-direction:column;">
   
