@@ -3748,21 +3748,25 @@ function setupUIForRole(role, userData) {
 
     // 🚀 হেল্পার ফাংশন: দাম ঠিকভাবে ক্যালকুলেট করার জন্য
     function calculateOrderTotal(order) {
-        let total = 0;
-        // যদি order.items থাকে, তবে সব আইটেমের দাম যোগ করুন
-        if (order.items && Array.isArray(order.items)) {
-            order.items.forEach(item => {
-                const price = parseFloat(item.price) || 0;
-                const qty = parseFloat(item.qty) || 1;
-                total += (price * qty);
-            });
-        } 
-        // যদি items না থাকে কিন্তু order.price থাকে
-        else if (order.price !== undefined && order.price !== null) {
-            total = parseFloat(order.price) || 0;
-        }
-        return total;
+    let total = 0;
+    console.log("🔍 Checking Order Data:", order); // 🚀 ডিবাগ করার জন্য
+
+    if (order.items && Array.isArray(order.items) && order.items.length > 0) {
+        order.items.forEach(item => {
+            // 🚀 যদি price না থাকে, তবে basePrice বা totalPrice চেক করবে
+            const price = parseFloat(item.price) || parseFloat(item.basePrice) || parseFloat(item.totalPrice) || 0;
+            const qty = parseFloat(item.qty) || parseFloat(item.quantity) || 1;
+            total += (price * qty);
+        });
+    } 
+    else if (order.price !== undefined && order.price !== null && order.price !== "") {
+        total = parseFloat(order.price) || 0;
     }
+    else if (order.totalAmount !== undefined && order.totalAmount !== null) {
+        total = parseFloat(order.totalAmount) || 0;
+    }
+    return total;
+}
 
     // ১. নতুন অর্ডার লিসেনার
     const qNew = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "==", "pending_shop_accept"));
@@ -8831,6 +8835,23 @@ window.addWholesaleToCart = function(prodId) {
   updateSmartCartUI();
   document.getElementById('dlv-b2b-market-modal').classList.remove('active');
   document.getElementById('dlv-smart-cart-modal').classList.add('active');
+};
+
+window.markOrderReady = async function(orderId) {
+    try {
+        // অর্ডারটি Firestore-এ আপডেট করা (preparing থেকে bidding-এ নেওয়া)
+        await updateDoc(doc(db, "orders", orderId), {
+            status: "bidding",
+            bidEndTime: Date.now() + 120000, // ২ মিনিটের বিডিং টাইমার
+            lowestBid: null,
+            lowestBidderId: null,
+            trackingUpdatedAt: serverTimestamp()
+        });
+        alert("✅ প্যাকিং সম্পন্ন! এখন ডেলিভারি বয় খোঁজা হচ্ছে।");
+    } catch (error) {
+        console.error("Error updating order:", error);
+        alert("❌ সমস্যা হয়েছে: " + error.message);
+    }
 };
 
 </script>
