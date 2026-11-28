@@ -5054,24 +5054,33 @@ else if ((order.status === 'assigned' || order.status === 'picked_up') && order.
   // ম্যাপের লিংক তৈরি
   let mapUrl = `https://www.google.com/maps/dir/?api=1&origin=${order.shopLat || 0},${order.shopLng || 0}&destination=${order.lat || 0},${order.lng || 0}`;
 
+  // 🚀 assigned অথবা picked_up স্টেটাসের জন্য UI (ডেলিভারি বয়ের জন্য)
+else if ((order.status === 'assigned' || order.status === 'picked_up') && order.deliveryBoyId === currentUser.uid) {
+  hasActiveOrder = true;
+  
   if (order.status === 'assigned') {
-      // দোকানে যাওয়ার জন্য স্ক্রিন
+      // 📍 ফেজ ১: মাল পিকআপের আগে (দোকানে যাওয়ার স্ক্রিন)
+      let mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${order.shopLat || 0},${order.shopLng || 0}`;
+      
       activeOrderHtml += `
-        <div style="background: white; padding: 15px; border-radius: 8px; margin-top: 10px; border-left: 4px solid var(--mp-success);">
-          <h4 style="color:var(--mp-primary);">অর্ডার #${orderId.slice(-4).toUpperCase()}</h4>
-          <p style="font-size: 12px; margin: 5px 0;"><b>🏪 পিকআপ (দোকান):</b> ${order.shopName || 'Unknown Store'}</p>
-          
-          <div style="background: #fff3e0; padding: 8px; border-radius: 6px; margin: 8px 0; text-align: center; border: 1px dashed #ffb74d;">
-              <span style="font-size: 11px; color: #e65100;">দোকানদারকে এই কোডটি বলুন:</span><br>
-              <b style="font-size: 18px; color: #d93025; letter-spacing: 2px;">${order.pickupOtp || '----'}</b>
+        <div style="background: white; padding: 15px; border-radius: 8px; margin-top: 10px; border-left: 4px solid var(--mp-warning);">
+          <h4 style="color:var(--mp-primary); margin-bottom: 5px;">অর্ডার #${orderId.slice(-4).toUpperCase()}</h4>
+          <div style="background: #fff3e0; padding: 5px; border-radius: 4px; font-size: 11px; font-weight: bold; color: #e65100; display: inline-block; margin-bottom: 10px;">
+              🏪 পিকআপ ফেজ (দোকানে যান)
           </div>
-          <p style="font-size: 12px; color: var(--mp-danger); font-weight: bold;">আপনার আয়: ₹${order.deliveryCharge || order.lowestBid}</p>
           
-          <div style="display:flex; gap:10px; margin-top:10px;">
-            <button class="mp-btn mp-btn-primary" style="width: 100%; margin:0;" onclick="window.open('${mapUrl}', '_blank')">📍 দোকানের রাস্তা দেখুন</button>
+          <p style="font-size: 13px; margin: 5px 0;"><b>দোকানের নাম:</b> ${order.shopName || 'Unknown Store'}</p>
+          
+          <div style="background: #e8f0fe; padding: 8px; border-radius: 6px; margin: 10px 0; text-align: center; border: 1px dashed #1a73e8;">
+              <span style="font-size: 11px; color: #1a73e8;">দোকানদারকে এই পিকআপ কোডটি বলুন:</span><br>
+              <b style="font-size: 20px; color: #d93025; letter-spacing: 2px;">${order.pickupOtp || '----'}</b>
           </div>
 
-          <!-- 🚀 স্মার্ট আপডেট বাটন (দোকানে যাওয়ার সময়) -->
+          <p style="font-size: 12px; color: var(--mp-danger); font-weight: bold;">আপনার আয়: ₹${order.deliveryCharge || order.lowestBid}</p>
+          
+          <button class="mp-btn mp-btn-primary" style="width: 100%; margin-top: 10px; background: #f9a825; color: #000;" onclick="window.open('${mapUrl}', '_blank')">📍 দোকানের রাস্তা দেখুন</button>
+          
+          <!-- স্মার্ট আপডেট বাটন -->
           <div style="margin-top: 10px; border-top: 1px dashed #eee; padding-top: 10px;">
               <div style="display:flex; gap:5px;">
                   <button class="mp-btn" style="margin:0; flex:1; background:#fef7e0; color:#b06000; font-size:12px; padding:6px;" onclick="openDelayModal('${orderId}')">⚠️ ডিলে রিপোর্ট</button>
@@ -5080,25 +5089,32 @@ else if ((order.status === 'assigned' || order.status === 'picked_up') && order.
           </div>
         </div>`;
   } else if (order.status === 'picked_up') {
-      // 🚀 মাল হাতে পাওয়ার পর কাস্টমারের কাছে যাওয়ার স্ক্রিন
+      // 🛵 ফেজ ২: মাল পিকআপের পরে (কাস্টমারের কাছে যাওয়ার স্ক্রিন)
+      let mapUrl = `https://www.google.com/maps/dir/?api=1&origin=${order.shopLat || 0},${order.shopLng || 0}&destination=${order.lat || 0},${order.lng || 0}`;
+      
       activeOrderHtml += `
-        <div style="background: white; padding: 15px; border-radius: 8px; margin-top: 10px; border-left: 4px solid #1a73e8;">
-          <h4 style="color:var(--mp-primary);">অর্ডার #${orderId.slice(-4).toUpperCase()} (ডেলিভারি)</h4>
+        <div style="background: white; padding: 15px; border-radius: 8px; margin-top: 10px; border-left: 4px solid var(--mp-success);">
+          <h4 style="color:var(--mp-primary); margin-bottom: 5px;">অর্ডার #${orderId.slice(-4).toUpperCase()}</h4>
+          <div style="background: #e6f4ea; padding: 5px; border-radius: 4px; font-size: 11px; font-weight: bold; color: #0f9d58; display: inline-block; margin-bottom: 10px;">
+              🛵 ডেলিভারি ফেজ (কাস্টমারের কাছে যান)
+          </div>
           
-          <div style="background: #e8f0fe; padding: 8px; border-radius: 6px; margin: 8px 0; text-align: center; border: 1px dashed #1a73e8;">
-              <span style="font-size: 11px; color: #1a73e8;">কাস্টমারের কাছ থেকে OTP নিন:</span><br>
-              <b style="font-size: 18px; color: #0f9d58; letter-spacing: 2px;">${order.otp || '----'}</b>
+          <p style="font-size: 13px; margin: 5px 0;"><b>📍 কাস্টমারের ঠিকানা:</b> ${order.customerAddress || 'ঠিকানা নেই'} ${order.landmark ? `(${order.landmark})` : ''}</p>
+          ${order.customerPhone ? `<p style="font-size: 12px; margin: 5px 0;"><b>📞 ফোন:</b> <a href="tel:${order.customerPhone}" style="color:var(--mp-primary);">${order.customerPhone}</a></p>` : ''}
+          
+          <div style="background: #fce8e6; padding: 8px; border-radius: 6px; margin: 10px 0; text-align: center; border: 1px dashed #d93025;">
+              <span style="font-size: 11px; color: #d93025;">কাস্টমারের কাছ থেকে OTP নিন:</span><br>
+              <b style="font-size: 20px; color: #0f9d58; letter-spacing: 2px;">${order.otp || '----'}</b>
           </div>
 
-          <p style="font-size: 12px; margin: 5px 0;"><b>📍 ডেলিভারি:</b> ${order.customerAddress || 'ঠিকানা নেই'}</p>
           <p style="font-size: 12px; color: var(--mp-danger); font-weight: bold;">আপনার আয়: ₹${order.deliveryCharge || order.lowestBid}</p>
           
           <div style="display:flex; gap:10px; margin-top:10px;">
-            <button class="mp-btn mp-btn-primary" style="flex:1; margin:0;" onclick="window.open('${mapUrl}', '_blank')">📍 রাস্তা</button>
+            <button class="mp-btn mp-btn-primary" style="flex:1; margin:0;" onclick="window.open('${mapUrl}', '_blank')">📍 রাস্তা দেখুন</button>
             <button class="mp-btn mp-btn-success" style="flex:1; margin:0;" onclick="promptOTP('${orderId}')">✅ Delivered</button>
           </div>
-
-          <!-- 🚀 স্মার্ট আপডেট বাটন (কাস্টমারের কাছে যাওয়ার সময়) -->
+          
+          <!-- স্মার্ট আপডেট বাটন (ডেলিভারি ফেজেও থাকবে) -->
           <div style="margin-top: 10px; border-top: 1px dashed #eee; padding-top: 10px;">
               <div style="display:flex; gap:5px;">
                   <button class="mp-btn" style="margin:0; flex:1; background:#fef7e0; color:#b06000; font-size:12px; padding:6px;" onclick="openDelayModal('${orderId}')">⚠️ ডিলে রিপোর্ট</button>
