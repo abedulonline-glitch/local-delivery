@@ -6990,10 +6990,12 @@ window.clearImageSearch = function() {
         managerStreetLayer.addTo(managerMap);
       }
       managerMap.invalidateSize();
+      
+      // 🚀 FIX: ম্যাপ তৈরি হওয়ার পরেই সীমানা আঁকা হবে
+      highlightManagerTerritories(pins); 
+
       setTimeout(() => { if(managerMap) managerMap.invalidateSize(); }, 500);
     }, 400);
-
-    highlightManagerTerritories(pins);
 
     // ইউজার লোড ও ম্যাপ মার্কার আপডেট
     const usersQ = query(collection(db, "users")); 
@@ -7145,6 +7147,7 @@ window.clearImageSearch = function() {
   };
 
   async function highlightManagerTerritories(pins) {
+    if (!managerMap) return;
     territoryPolygons.forEach(poly => managerMap.removeLayer(poly));
     territoryPolygons = [];
 
