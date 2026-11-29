@@ -5090,7 +5090,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // DELIVERY BOY FUNCTIONS
   // ============================================================
 
-     window.toggleDeliveryStatus = function(checkbox) {
+    window.toggleDeliveryStatus = function(checkbox) {
     isOnline = checkbox.checked;
     const statusText = document.getElementById('dlv-online-status');
     const ordersContainer = document.getElementById('dlv-live-orders-container');
@@ -5101,7 +5101,6 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.innerHTML = '🟢 অনলাইন'; statusText.style.color = 'var(--mp-success)';
       ordersContainer.style.display = 'block'; offlineMsg.style.display = 'none';
       
-      // 🚀 FIX: কুয়েরিতে "picked_up" যোগ করা হলো
       const q = query(collection(db, "orders"), where("status", "in", ["bidding", "assigned", "picked_up"]));
       
       unsubscribeOrders = onSnapshot(q, (snapshot) => {
@@ -5120,17 +5119,33 @@ document.addEventListener("DOMContentLoaded", () => {
           
           let maxCharge = order.deliveryCharge || 35; 
 
+          // 🚀 নতুন: প্রোডাক্টের সামারি (নাম, পরিমাণ এবং মোট ওজন) তৈরি করা
+          let itemsSummary = '';
+          let totalWeight = 0;
+          if (order.items && order.items.length > 0) {
+              order.items.forEach(item => {
+                  let variantText = (item.selectedBrand && item.selectedBrand !== 'Default') ? `${item.selectedBrand} ` : '';
+                  variantText += `(${item.selectedSize || ''}${item.selectedUnit || ''})`;
+                  itemsSummary += `▪️ ${item.name} ${variantText} x ${item.qty} <br>`;
+                  
+                  // ওজন হিসাব (যদি বেস ওজন ডেটাবেসে থাকে)
+                  let itemWeight = parseFloat(item.baseWeight) || 0;
+                  let qty = parseFloat(item.qty) || 1;
+                  totalWeight += (itemWeight * qty);
+              });
+          } else {
+              itemsSummary = '▪️ আইটেমের বিস্তারিত নেই';
+          }
+
           if (order.status === 'bidding') {
             let timeLeft = order.bidEndTime ? Math.max(0, Math.floor((order.bidEndTime - Date.now()) / 1000)) : 0;
             let minBid = order.lowestBid || maxCharge;
             
-            // 🚀 টাইমার শেষ হয়ে গেলে অটোমেটিক বিজয়ীকে অ্যাসাইন করার লজিক
             if(timeLeft <= 0) {
                 if (order.lowestBidderId === currentUser.uid) {
-                    // আমি বিজয়ী, তাই অর্ডারটি আমার নামে অ্যাসাইন করে দিচ্ছি
                     autoAssignOrderToWinner(orderId, minBid);
                 }
-                return; // অর্ডারটি UI থেকে সরিয়ে নেওয়া হচ্ছে
+                return; 
             }
 
             liveOrdersHtml += `
@@ -5142,6 +5157,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="dlv-live-info" style="font-size: 12px; margin: 5px 0;">
                   <span>🏪 পিকআপ: ${order.shopName || 'Unknown'}</span>
                 </div>
+                
+                <!-- 🚀 নতুন: প্রোডাক্টের বিস্তারিত ও ওজন -->
+                <div style="font-size: 11px; color: #333; background: #fff; padding: 8px; border-radius: 6px; border: 1px solid #eee; margin-bottom: 8px;">
+                    <b>📦 মালের বিবরণ:</b><br>
+                    ${itemsSummary}
+                    <div style="margin-top: 4px; border-top: 1px dashed #ccc; padding-top: 4px; color: var(--mp-danger); font-weight: bold;">
+                        ⚖️ মোট ওজন: ${totalWeight.toFixed(2)} কেজি
+                    </div>
+                </div>
+
                 <div style="font-size: 12px; color: #666; background: #f8f9fa; padding: 5px; border-radius: 4px;">
                   <b>সর্বোচ্চ ডেলিভারি চার্জ: ₹${maxCharge}</b><br>
                   <span style="color:#d93025;">বর্তমান সর্বনিম্ন বিড: ₹${minBid}</span>
@@ -5155,12 +5180,10 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>`;
           } 
           
-          // 🚀 assigned অথবা picked_up স্টেটাসের জন্য UI (ডেলিভারি বয়ের জন্য)
           else if ((order.status === 'assigned' || order.status === 'picked_up') && order.deliveryBoyId === currentUser.uid) {
             hasActiveOrder = true;
             
             if (order.status === 'assigned') {
-                // 📍 ফেজ ১: মাল পিকআপের আগে (দোকানে যাওয়ার স্ক্রিন)
                 let mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${order.shopLat || 0},${order.shopLng || 0}`;
                 
                 activeOrderHtml += `
@@ -5171,11 +5194,17 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     
                     <p style="font-size: 13px; margin: 5px 0;"><b>দোকানের নাম:</b> ${order.shopName || 'Unknown Store'}</p>
-                    
-                    <!-- 🚀 এখানে দোকানের ঠিকানা যোগ করা হলো -->
                     <p style="font-size: 13px; margin: 5px 0;"><b>📍 দোকানের ঠিকানা:</b> ${order.shopAddress || order.shopFullAddress || 'ঠিকানা সেভ করা নেই'}</p>
-                    ${order.shopPhone ? `<p style="font-size: 12px; margin: 5px 0;"><b>📞 দোকানের ফোন:</b> <a href="tel:${order.shopPhone}" style="color:var(--mp-primary);">${order.shopPhone}</a></p>` : ''}
                     
+                    <!-- 🚀 নতুন: অ্যাক্টিভ অর্ডারেও মালের বিবরণ -->
+                    <div style="font-size: 11px; color: #333; background: #f8f9fa; padding: 8px; border-radius: 6px; margin-bottom: 8px;">
+                        <b>📦 মালের বিবরণ:</b><br>
+                        ${itemsSummary}
+                        <div style="margin-top: 4px; border-top: 1px dashed #ccc; padding-top: 4px; color: var(--mp-danger); font-weight: bold;">
+                            ⚖️ মোট ওজন: ${totalWeight.toFixed(2)} কেজি
+                        </div>
+                    </div>
+
                     <div style="background: #e8f0fe; padding: 8px; border-radius: 6px; margin: 10px 0; text-align: center; border: 1px dashed #1a73e8;">
                         <span style="font-size: 11px; color: #1a73e8;">দোকানদারকে এই পিকআপ কোডটি বলুন:</span><br>
                         <b style="font-size: 20px; color: #d93025; letter-spacing: 2px;">${order.pickupOtp || '----'}</b>
@@ -5185,7 +5214,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     
                     <button class="mp-btn mp-btn-primary" style="width: 100%; margin-top: 10px; background: #f9a825; color: #000;" onclick="window.open('${mapUrl}', '_blank')">📍 দোকানের রাস্তা দেখুন</button>
                     
-                    <!-- স্মার্ট আপডেট বাটন -->
                     <div style="margin-top: 10px; border-top: 1px dashed #eee; padding-top: 10px;">
                         <div style="display:flex; gap:5px;">
                             <button class="mp-btn" style="margin:0; flex:1; background:#fef7e0; color:#b06000; font-size:12px; padding:6px;" onclick="openDelayModal('${orderId}')">⚠️ ডিলে রিপোর্ট</button>
@@ -5194,7 +5222,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                   </div>`;
             } else if (order.status === 'picked_up') {
-                // 🛵 ফেজ ২: মাল পিকআপের পরে (কাস্টমারের কাছে যাওয়ার স্ক্রিন)
                 let mapUrl = `https://www.google.com/maps/dir/?api=1&origin=${order.shopLat || 0},${order.shopLng || 0}&destination=${order.lat || 0},${order.lng || 0}`;
                 
                 activeOrderHtml += `
@@ -5205,8 +5232,15 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     
                     <p style="font-size: 13px; margin: 5px 0;"><b>📍 কাস্টমারের ঠিকানা:</b> ${order.customerAddress || 'ঠিকানা নেই'} ${order.landmark ? `(${order.landmark})` : ''}</p>
-                    ${order.customerPhone ? `<p style="font-size: 12px; margin: 5px 0;"><b>📞 ফোন:</b> <a href="tel:${order.customerPhone}" style="color:var(--mp-primary);">${order.customerPhone}</a></p>` : ''}
                     
+                    <div style="font-size: 11px; color: #333; background: #f8f9fa; padding: 8px; border-radius: 6px; margin-bottom: 8px;">
+                        <b>📦 মালের বিবরণ:</b><br>
+                        ${itemsSummary}
+                        <div style="margin-top: 4px; border-top: 1px dashed #ccc; padding-top: 4px; color: var(--mp-danger); font-weight: bold;">
+                            ⚖️ মোট ওজন: ${totalWeight.toFixed(2)} কেজি
+                        </div>
+                    </div>
+
                     <div style="background: #fce8e6; padding: 8px; border-radius: 6px; margin: 10px 0; text-align: center; border: 1px dashed #d93025;">
                         <span style="font-size: 11px; color: #d93025;">কাস্টমারের কাছ থেকে OTP নিন:</span><br>
                         <b style="font-size: 20px; color: #0f9d58; letter-spacing: 2px;">${order.otp || '----'}</b>
@@ -5219,7 +5253,6 @@ document.addEventListener("DOMContentLoaded", () => {
                       <button class="mp-btn mp-btn-success" style="flex:1; margin:0;" onclick="promptOTP('${orderId}')">✅ Delivered</button>
                     </div>
                     
-                    <!-- স্মার্ট আপডেট বাটন (ডেলিভারি ফেজেও থাকবে) -->
                     <div style="margin-top: 10px; border-top: 1px dashed #eee; padding-top: 10px;">
                         <div style="display:flex; gap:5px;">
                             <button class="mp-btn" style="margin:0; flex:1; background:#fef7e0; color:#b06000; font-size:12px; padding:6px;" onclick="openDelayModal('${orderId}')">⚠️ ডিলে রিপোর্ট</button>
@@ -5259,7 +5292,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (unsubscribeOrders) unsubscribeOrders();
       if (window.dlvBidTimerInterval) clearInterval(window.dlvBidTimerInterval);
     }
-  };     
+  };
+     
 
 
 // ডেলিভারি বয়ের লাইভ লোকেশন ট্র্যাকার
