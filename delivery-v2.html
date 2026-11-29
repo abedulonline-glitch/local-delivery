@@ -6710,7 +6710,6 @@ function getBearing(lat1, lon1, lat2, lon2) {
 window.openTrackModal = function(orderId) {
   document.getElementById('dlv-track-modal').classList.add('active');
   
-  // ম্যাপ ও টাইমার রিসেট
   if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
   if(trackInterval) { clearInterval(trackInterval); trackInterval = null; }
   if(trackUnsubscribe) { trackUnsubscribe(); trackUnsubscribe = null; }
@@ -6730,8 +6729,7 @@ window.openTrackModal = function(orderId) {
       if(!docSnap.exists() || !liveTrackMap) return;
       const order = docSnap.data();
       
-      // 🚀 বর্তমান ইউজারের রোল বের করা (shopkeeper নাকি customer)
-      const currentRole = window.currentUserRole || 'customer'; // আপনার অ্যাপের গ্লোবাল ভেরিয়েবল অনুযায়ী চেঞ্জ করুন
+      const currentRole = window.currentUserRole || 'customer'; 
 
       document.getElementById('track-boy-name').innerText = order.deliveryBoyName || 'ডেলিভারি বয়';
       
@@ -6743,8 +6741,7 @@ window.openTrackModal = function(orderId) {
           delayBox.classList.add('mp-hidden');
       }
 
-      // 🚀 মার্কার বসানোর লজিক (রোল অনুযায়ী)
-      // দোকানের মার্কার (শুধু দোকানদার দেখবে, কাস্টমার দেখবে না)
+      // মার্কার বসানো (দোকান)
       if (currentRole === 'shopkeeper' && order.shopLat && order.shopLng) {
           if(!document.getElementById('shop-marker-track')) {
               L.marker([order.shopLat, order.shopLng], {
@@ -6752,7 +6749,6 @@ window.openTrackModal = function(orderId) {
               }).addTo(liveTrackMap).bindPopup("দোকান");
           }
       } else {
-          // কাস্টমার হলে দোকানের মার্কার রিমুভ
           liveTrackMap.eachLayer(function (layer) {
               if (layer.options && layer.options.icon && layer.options.icon.options.html && layer.options.icon.options.html.includes('🏪')) {
                   liveTrackMap.removeLayer(layer);
@@ -6760,7 +6756,7 @@ window.openTrackModal = function(orderId) {
           });
       }
 
-      // কাস্টমারের মার্কার (শুধু কাস্টমার দেখবে, দোকানদার দেখবে না)
+      // মার্কার বসানো (কাস্টমার)
       if (currentRole === 'customer' && order.lat && order.lng) {
           if(!document.getElementById('cust-marker-track')) {
               L.marker([order.lat, order.lng], {
@@ -6768,7 +6764,6 @@ window.openTrackModal = function(orderId) {
               }).addTo(liveTrackMap).bindPopup("আপনার বাড়ি");
           }
       } else {
-          // দোকানদার হলে কাস্টমারের মার্কার রিমুভ
           liveTrackMap.eachLayer(function (layer) {
               if (layer.options && layer.options.icon && layer.options.icon.options.html && layer.options.icon.options.html.includes('🏠')) {
                   liveTrackMap.removeLayer(layer);
@@ -6778,10 +6773,8 @@ window.openTrackModal = function(orderId) {
 
       // ম্যাপ জুম (রোল অনুযায়ী)
       if (currentRole === 'shopkeeper' && order.shopLat && order.shopLng) {
-          // দোকানদার শুধু তার দোকান এবং ডেলিভারি বয়ের দূরত্ব দেখবে
           liveTrackMap.setView([order.shopLat, order.shopLng], 14);
       } else if (currentRole === 'customer' && order.lat && order.lng) {
-          // কাস্টমার শুধু তার বাড়ি এবং ডেলিভারি বয়ের দূরত্ব দেখবে
           liveTrackMap.setView([order.lat, order.lng], 14);
       }
 
@@ -6790,114 +6783,102 @@ window.openTrackModal = function(orderId) {
       trackInterval = setInterval(async () => {
           let currentLat, currentLng;
           let bearing = 0; 
+          // 🚀 ডেলিভারি বয়ের শুরুর লোকেশন (যদি ডেটাবেসে থাকে, নাহলে ডিফল্ট কিছু দূরের পয়েন্ট)
+          let startLat = order.boyLat || order.shopLat || 22.5726;
+          let startLng = order.boyLng || order.shopLng || 88.3639;
+          let endLat = order.lat;
+          let endLng = order.lng;
 
-          // 🚀 শর্ত ১: অর্ডার ডেলিভারি হয়ে গেলে
           if (order.status === 'delivered') {
               currentLat = order.lat;
               currentLng = order.lng;
               document.getElementById('track-eta').innerText = `ডেলিভারি সম্পন্ন`;
           } 
-          
-          // 🚀 শর্ত ২: অফলাইন AI ট্র্যাকিং
           else if (order.isOfflineTracking) {
               const speed = order.fakeSpeed || 20;
-              const startLat = order.shopLat;
-              const startLng = order.shopLng;
-              const endLat = order.lat;
-              const endLng = order.lng;
+              
+              // 🚀 রোল অনুযায়ী গন্তব্য নির্ধারণ
+              // দোকানদার হলে গন্তব্য দোকান, কাস্টমার হলে গন্তব্য কাস্টমারের বাড়ি
+              if (currentRole === 'shopkeeper') {
+                  endLat = order.shopLat;
+                  endLng = order.shopLng;
+              } else {
+                  // কাস্টমারের ক্ষেত্রে শুরুর পয়েন্ট দোকান, গন্তব্য বাড়ি (যেহেতু সে পিকআপের পর দেখবে)
+                  startLat = order.shopLat;
+                  startLng = order.shopLng;
+                  endLat = order.lat;
+                  endLng = order.lng;
+              }
 
-              if(startLat && endLat) {
+              if(startLat && endLat && startLng && endLng) {
                   try {
-                      // 🚀 শর্ত ৩: যদি ডেলিভারি বয় শুধু অ্যাসাইন হয় (দোকানে আসছে)
-                      if(order.status === 'assigned') {
-                          // দোকানদার দেখবে ডেলিভারি বয় তার দোকানে আসছে
-                          if (currentRole === 'shopkeeper') {
-                              // স্টার্ট পয়েন্ট হবে ডেলিভারি বয়ের বর্তমান পজিশন (অথবা কাছাকাছি কিছু), এন্ড পয়েন্ট হবে দোকান
-                              // আপাতত সিম্পল রাখার জন্য আমরা দোকান থেকে দোকানেই রাখছি, অথবা ডেলিভারি বয়ের লোকেশন থেকে দোকান
-                              currentLat = startLat;
-                              currentLng = startLng;
-                              document.getElementById('track-eta').innerText = `দোকানে আসছে...`;
-                          } else {
-                              // কাস্টমার কিছুই দেখবে না (ম্যাপ ব্ল্যাংক থাকবে)
-                              document.getElementById('track-eta').innerText = `অপেক্ষা করুন...`;
+                      if(!osrmRouteData) {
+                          const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`);
+                          const data = await res.json();
+                          if(data.routes && data.routes.length > 0) {
+                              let routeCoords = data.routes[0].geometry.coordinates; 
+                              routeCoords.push([endLng, endLat]); 
+                              osrmRouteData = routeCoords;
+                              
+                              if(!routeLine) {
+                                  const latLngs = osrmRouteData.map(coord => [coord[1], coord[0]]);
+                                  routeLine = L.polyline(latLngs, {color: '#1a73e8', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(liveTrackMap);
+                              }
                           }
-                      } 
-                      // 🚀 শর্ত ৪: যদি ডেলিভারি বয় মাল পিকআপ করে ফেলে (কাস্টমারের কাছে আসছে)
-                      else if (order.status === 'picked_up' || order.status === 'bidding') {
-                          // শুধু কাস্টমার দেখবে
-                          if (currentRole === 'customer') {
-                              if(!osrmRouteData) {
-                                  const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`);
-                                  const data = await res.json();
-                                  if(data.routes && data.routes.length > 0) {
-                                      let routeCoords = data.routes[0].geometry.coordinates; 
-                                      routeCoords.push([endLng, endLat]); 
-                                      osrmRouteData = routeCoords;
-                                      
-                                      if(!routeLine) {
-                                          const latLngs = osrmRouteData.map(coord => [coord[1], coord[0]]);
-                                          routeLine = L.polyline(latLngs, {color: '#1a73e8', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(liveTrackMap);
-                                      }
-                                  }
-                              }
+                      }
 
-                              if(osrmRouteData) {
-                                  const route = osrmRouteData;
-                                  const totalPoints = route.length;
-                                  
-                                  const startTime = order.trackingUpdatedAt ? order.trackingUpdatedAt.toMillis() : Date.now();
-                                  const timePassedSec = (Date.now() - startTime) / 1000;
-                                  const R = 6371; 
-                                  
-                                  let totalDistance = 0;
-                                  for (let i = 0; i < totalPoints - 1; i++) {
-                                      const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
-                                      const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
-                                      const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
-                                      totalDistance += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                                  }
+                      if(osrmRouteData) {
+                          const route = osrmRouteData;
+                          const totalPoints = route.length;
+                          
+                          const startTime = order.trackingUpdatedAt ? order.trackingUpdatedAt.toMillis() : Date.now();
+                          const timePassedSec = (Date.now() - startTime) / 1000;
+                          const R = 6371; 
+                          
+                          let totalDistance = 0;
+                          for (let i = 0; i < totalPoints - 1; i++) {
+                              const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
+                              const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
+                              const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+                              totalDistance += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                          }
 
-                                  let coveredDistance = (speed * timePassedSec) / 3600;
-                                  let remainingDist = Math.max(0, totalDistance - coveredDistance);
-                                  let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
-                                  
-                                  if (remainingDist <= (speed/60)) {
-                                      document.getElementById('track-eta').innerText = `পৌঁছে গেছেন!`;
-                                      currentLat = endLat;
-                                      currentLng = endLng;
-                                  } else {
-                                      document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
-
-                                      let targetDist = coveredDistance;
-                                      let distAcc = 0;
-                                      let currentIdx = 0;
-                                      
-                                      for (let i = 0; i < totalPoints - 1; i++) {
-                                          const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
-                                          const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
-                                          const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
-                                          const segDist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                                          
-                                          if(distAcc + segDist >= targetDist) {
-                                              currentIdx = i;
-                                              break;
-                                          }
-                                          distAcc += segDist;
-                                      }
-                                      
-                                      currentLat = route[currentIdx][1];
-                                      currentLng = route[currentIdx][0];
-
-                                      if (currentIdx < totalPoints - 1) {
-                                          const nextLat = route[currentIdx + 1][1];
-                                          const nextLng = route[currentIdx + 1][0];
-                                          bearing = getBearing(currentLat, currentLng, nextLat, nextLng);
-                                      }
-                                  }
-                              }
+                          let coveredDistance = (speed * timePassedSec) / 3600;
+                          let remainingDist = Math.max(0, totalDistance - coveredDistance);
+                          let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
+                          
+                          if (remainingDist <= (speed/60)) {
+                              document.getElementById('track-eta').innerText = `পৌঁছে গেছেন!`;
+                              currentLat = endLat;
+                              currentLng = endLng;
                           } else {
-                              // দোকানদার কিছুই দেখবে না (ম্যাপ ব্ল্যাংক থাকবে)
-                              document.getElementById('track-eta').innerText = `মাল বুঝে নিন...`;
+                              document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
+
+                              let targetDist = coveredDistance;
+                              let distAcc = 0;
+                              let currentIdx = 0;
+                              
+                              for (let i = 0; i < totalPoints - 1; i++) {
+                                  const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
+                                  const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
+                                  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+                                  const segDist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                                  
+                                  if(distAcc + segDist >= targetDist) {
+                                      currentIdx = i;
+                                      break;
+                                  }
+                                  distAcc += segDist;
+                              }
+                              
+                              currentLat = route[currentIdx][1];
+                              currentLng = route[currentIdx][0];
+
+                              if (currentIdx < totalPoints - 1) {
+                                  const nextLat = route[currentIdx + 1][1];
+                                  const nextLng = route[currentIdx + 1][0];
+                                  bearing = getBearing(currentLat, currentLng, nextLat, nextLng);
+                              }
                           }
                       }
                   } catch (e) {
@@ -6908,7 +6889,6 @@ window.openTrackModal = function(orderId) {
                   }
               }
           } else {
-              // লাইভ লোকেশন ট্র্যাকিং
               currentLat = order.boyLat || order.shopLat;
               currentLng = order.boyLng || order.shopLng;
               document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
@@ -6961,7 +6941,6 @@ window.closeTrackModal = function() {
     if(routeLine) { routeLine = null; }
     osrmRouteData = null; 
 };
-                          
 
   // ৩. কাস্টমারের অর্ডার লিস্টে ট্র্যাকিং আপডেট (onSnapshot)
   // আপনার openCustomerOrdersModal ফাংশনে onSnapshot এর ভেতরে নিচের লজিকটি বসাতে হবে।
