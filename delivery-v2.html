@@ -1415,6 +1415,38 @@
   </div>
 </div> 
 
+  <!-- 🚀 অফলাইন মুড ও গতি নির্ধারণের মডাল -->
+<div id="dlv-duty-mode-modal" class="dlv-modal-overlay">
+  <div class="dlv-modal-content">
+    <h3 style="color: var(--mp-primary); margin-bottom: 10px;">🔋 অফলাইন মুড সেট করুন</h3>
+    <p style="font-size: 12px; color: #666; margin-bottom: 15px;">আপনার ব্যাটারি বা ইন্টারনেট সমস্যা থাকলে অফলাইন মুড অন করুন। AI স্বয়ংক্রিয়ভাবে আপনার অবস্থান অনুমান করবে।</p>
+    
+    <div class="dlv-form-group">
+      <label>আপনার বর্তমান গড় গতি (কিমি/ঘণ্টা)</label>
+      <select id="offline-duty-speed" class="dlv-input">
+        <option value="10">১০ কিমি/ঘণ্টা (ধীরগতি)</option>
+        <option value="20">২০ কিমি/ঘণ্টা (স্বাভাবিক)</option>
+        <option value="30">৩০ কিমি/ঘণ্টা (দ্রুতগতি)</option>
+        <option value="40">৪০ কিমি/ঘণ্টা (বাইক)</option>
+      </select>
+    </div>
+
+    <div class="dlv-form-group">
+      <label>ডিলে হওয়ার কারণ (ঐচ্ছিক)</label>
+      <select id="offline-duty-reason" class="dlv-input">
+        <option value="">কোনো কারণ নেই</option>
+        <option value="ট্রাফিক জ্যাম">🚧 ট্রাফিক জ্যাম</option>
+        <option value="রাস্তা খারাপ">🛣️ রাস্তা খারাপ</option>
+        <option value="গাড়ি নষ্ট">🛵 গাড়ি নষ্ট</option>
+        <option value="ব্যাটারি লো">🔋 ব্যাটারি লো</option>
+      </select>
+    </div>
+
+    <button class="mp-btn mp-btn-danger" onclick="confirmOfflineMode()">🔴 অফলাইন মুড চালু করুন</button>
+    <button class="mp-btn" onclick="document.getElementById('dlv-duty-mode-modal').classList.remove('active')" style="background:#f0f2f5; color:#333;">বাতিল</button>
+  </div>
+</div>
+    
     <!-- 🚀 Smart Checkout & Payment Modal -->
 <div id="dlv-payment-modal" class="dlv-modal-overlay">
   <div class="dlv-modal-content">
@@ -9178,86 +9210,97 @@ window.toggleDeliveryLocation = function(isChecked) {
     const mapContainer = document.getElementById('delivery-location-map');
     
     if (isChecked) {
+        // 🚀 অনলাইন মুড (লাইভ লোকেশন)
         mapContainer.style.display = 'block';
+        document.getElementById('delivery-location-map').style.opacity = '1';
         
-        // ম্যাপ রিসেট বা তৈরি
+        // ম্যাপ ইনিশিয়ালাইজ
         if (!deliveryLocMap) {
             deliveryLocMap = L.map('delivery-location-map').setView([22.5726, 88.3639], 13);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap'
-            }).addTo(deliveryLocMap);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(deliveryLocMap);
             setTimeout(() => deliveryLocMap.invalidateSize(), 300);
         }
 
-        // 🚀 ব্রাউজারের জিওলোকেশন ট্র্যাকিং চালু করা
         if (navigator.geolocation) {
             deliveryLocationWatchId = navigator.geolocation.watchPosition(
                 async (position) => {
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
                     
-                    // ম্যাপে মার্কার বসানো বা আপডেট করা
-                    if (deliveryLocMarker) {
-                        deliveryLocMarker.setLatLng([lat, lng]);
-                    } else {
-                        deliveryLocMarker = L.marker([lat, lng], {
-                            icon: L.divIcon({ html: '<div style="font-size:24px;">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
-                        }).addTo(deliveryLocMap);
-                    }
+                    if (deliveryLocMarker) deliveryLocMarker.setLatLng([lat, lng]);
+                    else deliveryLocMarker = L.marker([lat, lng], { icon: L.divIcon({ html: '<div style="font-size:24px;">🛵</div>', className: 'custom-icon', iconSize: [30, 30] }) }).addTo(deliveryLocMap);
+                    
                     deliveryLocMap.setView([lat, lng], 16);
 
-                    // 🚀 ফায়ারবেসে ডেলিভারি বয়ের লোকেশন আপডেট করা
                     try {
+                        // ফায়ারবেসে লাইভ লোকেশন আপডেট
                         await updateDoc(doc(db, "users", currentUser.uid), {
-                            lat: lat,
-                            lng: lng,
-                            lastLocationUpdate: serverTimestamp()
+                            lat: lat, lng: lng, isOfflineMode: false, lastLocationUpdate: serverTimestamp()
                         });
                         
-                        // 🚀 যদি ডেলিভারি বয়ের কোনো অ্যাক্টিভ অর্ডার থাকে, তবে সেই অর্ডারেও লোকেশন আপডেট করা
-                        const activeOrdersSnap = await getDocs(query(
-                            collection(db, "orders"), 
-                            where("deliveryBoyId", "==", currentUser.uid), 
-                            where("status", "in", ["assigned", "picked_up"])
-                        ));
-                        
+                        // অর্ডারেও লোকেশন আপডেট
+                        const activeOrdersSnap = await getDocs(query(collection(db, "orders"), where("deliveryBoyId", "==", currentUser.uid), where("status", "in", ["assigned", "picked_up"])));
                         activeOrdersSnap.forEach(async (orderDoc) => {
-                            await updateDoc(doc(db, "orders", orderDoc.id), {
-                                boyLat: lat,
-                                boyLng: lng
-                            });
+                            await updateDoc(doc(db, "orders", orderDoc.id), { boyLat: lat, boyLng: lng, isOfflineTracking: false });
                         });
-
-                    } catch (e) {
-                        console.warn("লোকেশন আপডেট ব্যর্থ:", e);
-                    }
+                    } catch (e) { console.warn("Location update failed", e); }
                 },
                 (error) => {
-                    alert("লোকেশন পাওয়া যায়নি! দয়া করে আপনার ফোনের GPS ও লোকেশন পারমিশন চেক করুন।");
-                    console.error("Geolocation Error:", error);
+                    alert("লোকেশন পাওয়া যায়নি! GPS চেক করুন।");
                     document.getElementById('delivery-location-toggle').checked = false;
                     toggleDeliveryLocation(false);
                 },
                 { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
             );
-        } else {
-            alert("আপনার ব্রাউজার লোকেশন সাপোর্ট করে না।");
         }
     } else {
-        // 🚀 লোকেশন ট্র্যাকিং বন্ধ করা
-        mapContainer.style.display = 'none';
-        if (deliveryLocationWatchId !== null) {
-            navigator.geolocation.clearWatch(deliveryLocationWatchId);
-            deliveryLocationWatchId = null;
-        }
-        if (deliveryLocMap) {
-            deliveryLocMap.remove();
-            deliveryLocMap = null;
-            deliveryLocMarker = null;
-        }
+        // 🚀 অফলাইন মুড (টগল অফ করলে এই মডালটি আসবে)
+        document.getElementById('delivery-location-toggle').checked = false; // টগল অফ রাখা হলো
+        document.getElementById('dlv-duty-mode-modal').classList.add('active');
+        mapContainer.style.opacity = '0.5'; // ম্যাপটি হালকা নিষ্প্রভ হবে
+    }
+};
+
+// 🚀 মডাল থেকে অফলাইন মুড কনফার্ম করা
+window.confirmOfflineMode = async function() {
+    const speed = parseFloat(document.getElementById('offline-duty-speed').value) || 20;
+    const reason = document.getElementById('offline-duty-reason').value;
+    
+    // লোকেশন ট্র্যাকিং বন্ধ করা
+    if (deliveryLocationWatchId !== null) {
+        navigator.geolocation.clearWatch(deliveryLocationWatchId);
+        deliveryLocationWatchId = null;
+    }
+    
+    // ম্যাপ লুকানো এবং মেসেজ দেখানো
+    document.getElementById('delivery-location-map').style.display = 'none';
+    document.getElementById('dlv-duty-mode-modal').classList.remove('active');
+    
+    try {
+        // ফায়ারবেসে অফলাইন স্ট্যাটাস আপডেট করা
+        await updateDoc(doc(db, "users", currentUser.uid), {
+            lat: null, lng: null, 
+            isOfflineMode: true, 
+            offlineSpeed: speed,
+            offlineReason: reason
+        });
         
-        // ডেটাবেসে লোকেশন null করে দেওয়া (যাতে কেউ ট্র্যাক না করতে পারে)
-        updateDoc(doc(db, "users", currentUser.uid), { lat: null, lng: null });
+        // অ্যাক্টিভ অর্ডারগুলোতে AI ট্র্যাকিং অন করা
+        const activeOrdersSnap = await getDocs(query(collection(db, "orders"), where("deliveryBoyId", "==", currentUser.uid), where("status", "in", ["assigned", "picked_up"])));
+        activeOrdersSnap.forEach(async (orderDoc) => {
+            await updateDoc(doc(db, "orders", orderDoc.id), { 
+                isOfflineTracking: true, 
+                fakeSpeed: speed,
+                delayReason: reason || "ব্যাটারি লো/নেটওয়ার্ক সমস্যা",
+                trackingUpdatedAt: serverTimestamp()
+            });
+        });
+        
+        alert("✅ অফলাইন মুড চালু হয়েছে। AI আপনার অবস্থান অনুমান করে কাস্টমার ও দোকানদারকে দেখাবে।");
+
+    } catch(e) {
+        console.error(e);
+        alert("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে!");
     }
 };
 
