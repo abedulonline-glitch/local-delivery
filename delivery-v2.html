@@ -3074,97 +3074,144 @@ window.finalizeSmartCartOrder = async function(paymentMethod) {
 
     if (paymentMethod === 'wallet') {
       if ((globalUserData.walletBalance || 0) < finalTotal) {
-        alert("দুঃখিত, ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই!");
+        alert("দুঃখিত, ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই!");
         btn.innerText = "💳 ওয়ালেট"; btn.disabled = false; return;
       }
     }
 
     try {
-      let ordersByShop = {};
-      smartCart.forEach(item => {
-        if (!ordersByShop[item.shopId]) ordersByShop[item.shopId] = [];
-        ordersByShop[item.shopId].push(item);
-      });
-
-      const masterOrderId = "ORD-" + Date.now();
-
-      for (const shopId in ordersByShop) {
-        const shopItems = ordersByShop[shopId];
-        const shopTotal = shopItems.reduce((sum, item) => {
-            let p = parseFloat(item.price);
-            let q = parseFloat(item.qty);
-            if(isNaN(p)) p = 0;
-            if(isNaN(q)) q = 1;
-            return sum + (p * q);
-        }, 0);
-
-        let currentShopName = shopItems[0].shopName || 'Unknown Shop';
-        let currentShopPin = "000000";
-        let currentShopLat = 0;
-        let currentShopLng = 0;
-
-        // 🚀 সমাধান: প্রোডাক্ট থেকে না নিয়ে, সরাসরি Shopkeeper-এর প্রোফাইল থেকে লোকেশন ও পিনকোড আনা
-        try {
-            const shopSnap = await getDoc(doc(db, "users", shopId));
-            if(shopSnap.exists()) {
-                const shopData = shopSnap.data();
-                currentShopLat = shopData.lat || 0;
-                currentShopLng = shopData.lng || 0;
-                currentShopPin = shopData.pinCode || "000000";
-                currentShopName = shopData.name || currentShopName;
-            }
-        } catch(e) { console.warn("Shop data fetch failed", e); }
-
-        const currentAddress = customerAddresses[customerAddresses.length - 1];
-        
-        await addDoc(collection(db, "orders"), {
-          masterOrderId: masterOrderId,
-          customerId: currentUser.uid,
-          customerName: globalUserData.name || 'Customer', 
-          shopId: shopId,
-          shopName: currentShopName,
-          
-          // 🚀 এখন দোকানের সঠিক লোকেশন সেভ হবে
-          shopLat: currentShopLat,  
-          shopLng: currentShopLng,  
-          shopPinCode: currentShopPin, 
-
-          items: shopItems,
-          price: shopTotal,
-          deliveryCharge: window.currentCartDeliveryCharge || 0, 
-          totalPaidByCustomer: finalTotal, 
-          otp: otp,
-          pickupOtp: Math.floor(1000 + Math.random() * 9000).toString(), 
-          deliveryMode: deliveryMode,
-          paymentMethod: paymentMethod,
-          status: "pending_shop_accept", 
-          createdAt: serverTimestamp(),
-          customerAddress: currentAddress.text,
-          customerPhone: globalUserData.phone,
-          lat: currentAddress.lat,
-          lng: currentAddress.lng
+        let ordersByShop = {};
+        smartCart.forEach(item => {
+            if (!ordersByShop[item.shopId]) ordersByShop[item.shopId] = [];
+            ordersByShop[item.shopId].push(item);
         });
-      }
 
-      if (paymentMethod === 'wallet') {
-        const newBal = globalUserData.walletBalance - finalTotal;
-        await updateDoc(doc(db, "users", currentUser.uid), { walletBalance: newBal });
-        globalUserData.walletBalance = newBal;
-        document.getElementById('topbar-wallet-bal').innerText = `₹${newBal.toFixed(2)}`;
-      }
+        // নতুন মাস্টার অর্ডার আইডি (যদি নতুন অর্ডার তৈরি হয়)
+        const newMasterOrderId = "ORD-" + Date.now();
 
-      document.getElementById('dlv-payment-modal').classList.remove('active');
-      smartCart = [];
-      updateSmartCartUI();
-      alert(`✅ অর্ডার সফলভাবে প্লেস হয়েছে!\n\n🔑 ডেলিভারির জন্য OTP: ${otp}`);
+        for (const shopId in ordersByShop) {
+            const shopItems = ordersByShop[shopId];
+            
+            // 🚀 ১. এই কাস্টমারের এই দোকানে কোনো পেন্ডিং অর্ডার আছে কি না চেক করা
+            const qPending = query(
+                collection(db, "orders"), 
+                where("customerId", "==", currentUser.uid),
+                where("shopId", "==", shopId),
+                where("status", "==", "pending_shop_accept")
+            );
+            const pendingSnap = await getDocs(qPending);
+
+            const currentAddress = customerAddresses[customerAddresses.length - 1];
+
+            if (!pendingSnap.empty) {
+                // 🚀 ২. যদি পেন্ডিং অর্ডার থাকে, তবে নতুন অর্ডার না করে পুরনোতে মার্জ করা
+                const existingOrderDoc = pendingSnap.docs[0];
+                const existingOrder = existingOrderDoc.data();
+                
+                // পুরনো আইটেমের সাথে নতুন আইটেম যোগ করা
+                let mergedItems = existingOrder.items || [];
+                
+                shopItems.forEach(newItem => {
+                    // যদি একই প্রোডাক্ট ও ভ্যারিয়েন্ট আগে থেকেই থাকে, তবে শুধু কোয়ান্টিটি বাড়াবে
+                    let existingItemIndex = mergedItems.findIndex(i => i.productId === newItem.productId && i.selectedBrand === newItem.selectedBrand && i.selectedSize === newItem.selectedSize);
+                    
+                    if (existingItemIndex > -1) {
+                        mergedItems[existingItemIndex].qty = parseFloat(mergedItems[existingItemIndex].qty) + parseFloat(newItem.qty);
+                    } else {
+                        mergedItems.push(newItem);
+                    }
+                });
+
+                // নতুন মোট দাম হিসাব
+                const newShopTotal = mergedItems.reduce((sum, item) => {
+                    let p = parseFloat(item.price) || 0;
+                    let q = parseFloat(item.qty) || 1;
+                    return sum + (p * q);
+                }, 0);
+
+                // পুরনো অর্ডার আপডেট করা
+                await updateDoc(doc(db, "orders", existingOrderDoc.id), {
+                    items: mergedItems,
+                    price: newShopTotal,
+                    // ডেলিভারি চার্জ ও টোটাল আপডেট (চাইলে আপনার লজিক অনুযায়ী বাড়াতে পারেন)
+                    deliveryCharge: (existingOrder.deliveryCharge || 0) + (window.currentCartDeliveryCharge || 0),
+                    totalPaidByCustomer: (existingOrder.totalPaidByCustomer || 0) + finalTotal,
+                    updatedAt: serverTimestamp()
+                });
+
+                console.log("✅ Order Merged with existing ID:", existingOrderDoc.id);
+
+            } else {
+                // 🚀 ৩. যদি কোনো পেন্ডিং অর্ডার না থাকে, তবে নতুন অর্ডার তৈরি করা
+                let currentShopName = shopItems[0].shopName || 'Unknown Shop';
+                let currentShopPin = "000000";
+                let currentShopLat = 0;
+                let currentShopLng = 0;
+
+                // দোকানের লোকেশন আনা
+                try {
+                    const shopSnap = await getDoc(doc(db, "users", shopId));
+                    if(shopSnap.exists()) {
+                        const shopData = shopSnap.data();
+                        currentShopLat = shopData.lat || 0;
+                        currentShopLng = shopData.lng || 0;
+                        currentShopPin = shopData.pinCode || "000000";
+                        currentShopName = shopData.name || currentShopName;
+                    }
+                } catch(e) { console.warn("Shop data fetch failed", e); }
+
+                const shopTotal = shopItems.reduce((sum, item) => {
+                    let p = parseFloat(item.price) || 0;
+                    let q = parseFloat(item.qty) || 1;
+                    return sum + (p * q);
+                }, 0);
+
+                await addDoc(collection(db, "orders"), {
+                    masterOrderId: newMasterOrderId,
+                    customerId: currentUser.uid,
+                    customerName: globalUserData.name || 'Customer', 
+                    shopId: shopId,
+                    shopName: currentShopName,
+                    shopLat: currentShopLat,  
+                    shopLng: currentShopLng,  
+                    shopPinCode: currentShopPin, 
+                    items: shopItems,
+                    price: shopTotal,
+                    deliveryCharge: window.currentCartDeliveryCharge || 0, 
+                    totalPaidByCustomer: finalTotal, 
+                    otp: otp,
+                    pickupOtp: Math.floor(1000 + Math.random() * 9000).toString(), 
+                    deliveryMode: deliveryMode,
+                    paymentMethod: paymentMethod,
+                    status: "pending_shop_accept", 
+                    createdAt: serverTimestamp(),
+                    customerAddress: currentAddress.text,
+                    customerPhone: globalUserData.phone,
+                    lat: currentAddress.lat,
+                    lng: currentAddress.lng
+                });
+            }
+        }
+
+        if (paymentMethod === 'wallet') {
+            const newBal = globalUserData.walletBalance - finalTotal;
+            await updateDoc(doc(db, "users", currentUser.uid), { walletBalance: newBal });
+            globalUserData.walletBalance = newBal;
+            document.getElementById('topbar-wallet-bal').innerText = `₹${newBal.toFixed(2)}`;
+        }
+
+        document.getElementById('dlv-payment-modal').classList.remove('active');
+        smartCart = [];
+        updateSmartCartUI();
+        alert(`✅ অর্ডার সফলভাবে প্লেস/মার্জ হয়েছে!`);
 
     } catch (e) {
-      console.error(e);
-      alert("অর্ডার প্রসেস করতে সমস্যা হয়েছে!");
+        console.error(e);
+        alert("অর্ডার প্রসেস করতে সমস্যা হয়েছে!");
     } finally {
-      btn.innerText = "💳 ওয়ালেট"; btn.disabled = false;
+        btn.innerText = "💳 ওয়ালেট"; btn.disabled = false;
     }
-  };
+};
       
    // ==================== SHOP SELECTOR MODAL ====================
   let currentGroupName = null;
