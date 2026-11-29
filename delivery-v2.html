@@ -7022,11 +7022,46 @@ window.openTrackModal = function(orderId) {
                       }
                   } catch(e) { console.log(e); }
               }
-          } else {
-              // 🟢 অনলাইন মোড (লাইভ লোকেশন)
-              currentLat = liveBoyLat || order.shopLat;
-              currentLng = liveBoyLng || order.shopLng;
-              document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
+                    } else {
+              // 🟢 অনলাইন মোড (লাইভ লোকেশন) - স্মার্ট ETA ক্যালকুলেশন
+              
+              // 🚀 ১. ডেলিভারি বয়ের বর্তমান লোকেশন নিশ্চিত করা
+              currentLat = liveBoyLat || order.boyLat || order.shopLat;
+              currentLng = liveBoyLng || order.boyLng || order.shopLng;
+              
+              if (currentLat && currentLng && endLat && endLng) {
+                  // ২. দূরত্ব বের করা (Haversine Formula - কিমি)
+                  const R = 6371; 
+                  const dLat = (endLat - currentLat) * Math.PI / 180;
+                  const dLon = (endLng - currentLng) * Math.PI / 180;
+                  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + 
+                            Math.cos(currentLat * Math.PI / 180) * Math.cos(endLat * Math.PI / 180) * 
+                            Math.sin(dLon/2) * Math.sin(dLon/2);
+                  const distanceKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+                  // ৩. সময় বের করা (ধরে নিচ্ছি ডেলিভারি বয়ের গড় গতি ২০ কিমি/ঘণ্টা)
+                  const avgSpeedKmH = 20; 
+                  const timeInHours = distanceKm / avgSpeedKmH;
+                  const timeInMins = Math.ceil(timeInHours * 60); // মিনিটে রূপান্তর
+
+                  // ৪. স্মার্ট ETA আপডেট
+                  if (distanceKm < 0.1) { // যদি ১০০ মিটারের কম দূরে থাকে
+                      document.getElementById('track-eta').innerText = `পৌঁছে গেছেন!`;
+                  } else {
+                      document.getElementById('track-eta').innerText = `~ ${timeInMins} মিনিট (লাইভ)`;
+                  }
+                  
+                  // 🚀 ৫. বাইকের দিক (Bearing) ঠিক করা
+                  if (deliveryMarker && deliveryMarker.getLatLng()) {
+                      const prevLatLng = deliveryMarker.getLatLng();
+                      // যদি আগের পজিশন এবং বর্তমান পজিশন একই না হয়
+                      if (prevLatLng.lat !== currentLat || prevLatLng.lng !== currentLng) {
+                          bearing = getBearing(prevLatLng.lat, prevLatLng.lng, currentLat, currentLng);
+                      }
+                  }
+              } else {
+                  document.getElementById('track-eta').innerText = `লোকেশন খোঁজা হচ্ছে...`;
+              }
           }
 
           // মার্কার বসানো
@@ -7045,7 +7080,7 @@ window.openTrackModal = function(orderId) {
       }, 3000);
     });
   }, 300);
-};      
+};
 window.closeTrackModal = function() {
     document.getElementById('dlv-track-modal').classList.remove('active');
     if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
