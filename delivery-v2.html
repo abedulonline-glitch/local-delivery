@@ -848,11 +848,28 @@
       <span>আমার স্ট্যাটাস:</span>
       <span id="dlv-online-status" style="color: var(--mp-danger);">🔴 অফলাইন</span>
     </div>
+   
     <label class="dlv-switch">
       <input type="checkbox" id="dlv-online-toggle" onchange="toggleDeliveryStatus(this)">
       <span class="dlv-slider"></span>
     </label>
   </div>
+  
+  <!-- 🚀 নতুন: ডেলিভারি বয়ের লাইভ লোকেশন ম্যাপ ও টগল -->
+<div class="mp-card" style="padding: 10px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+    <div>
+      <h3 style="margin: 0; font-size: 14px; color: var(--mp-primary);">📍 আমার লাইভ লোকেশন</h3>
+      <div style="font-size: 11px; color: #666; margin-top: 2px;">লোকেশন অন থাকলে কাস্টমার ও দোকানদার আপনাকে দেখতে পাবে।</div>
+    </div>
+    <label class="dlv-switch" style="margin: 0;">
+      <input type="checkbox" id="delivery-location-toggle" onchange="toggleDeliveryLocation(this.checked)">
+      <span class="dlv-slider"></span>
+    </label>
+  </div>
+  <!-- 🚀 লোকেশন ম্যাপ কন্টেইনার -->
+  <div id="delivery-location-map" style="height: 200px; width: 100%; border-radius: 8px; border: 1px solid #ccc; background: #f8f9fa; display: none;"></div>
+</div>
   
   <div class="dlv-wallet-header" style="background: linear-gradient(135deg, #0f9d58, #14b866);">
     <div>
@@ -6835,7 +6852,7 @@ window.openTrackModal = function(orderId) {
   if(routeLine) { routeLine = null; }
   osrmRouteData = null;
 
-  // 🚀 ম্যাপ ইনিশিয়ালাইজ
+  // 🚀 ম্যাপ ইনিশিয়ালাইজ
   setTimeout(() => {
     liveTrackMap = L.map('live-track-map').setView([22.5726, 88.3639], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -6850,9 +6867,9 @@ window.openTrackModal = function(orderId) {
       
       const currentRole = window.currentUserRole || 'customer'; 
 
-      document.getElementById('track-boy-name').innerText = order.deliveryBoyName || 'ডেলিভারি বয়';
+      document.getElementById('track-boy-name').innerText = order.deliveryBoyName || 'ডেলিভারি বয়';
       
-      // মার্কার রিমুভ ও অ্যাড লজিক (আগের মতোই)
+      // মার্কার রিমুভ ও অ্যাড লজিক
       if (currentRole === 'shopkeeper' && order.shopLat && order.shopLng) {
           if(!document.getElementById('shop-marker-track')) {
               L.marker([order.shopLat, order.shopLng], { icon: L.divIcon({ html: '<div id="shop-marker-track" style="font-size:24px;">🏪</div>', className: 'custom-icon', iconSize: [30, 30] }) }).addTo(liveTrackMap);
@@ -6880,10 +6897,24 @@ window.openTrackModal = function(orderId) {
       trackInterval = setInterval(async () => {
           let currentLat, currentLng, bearing = 0; 
           
-          // 🚀 দোকানদার হলে: ডেলিভারি বয় তার দোকানে আসছে (boyLat -> shopLat)
-          // 🚀 কাস্টমার হলে: ডেলিভারি বয় তার বাড়িতে আসছে (shopLat -> lat)
-          let startLat = currentRole === 'shopkeeper' ? (order.boyLat || 22.5726) : order.shopLat;
-          let startLng = currentRole === 'shopkeeper' ? (order.boyLng || 88.3639) : order.shopLng;
+          // 🚀 ডেলিভারি বয়ের লাইভ লোকেশন আনা (যদি order.boyLat না থাকে)
+          let liveBoyLat = order.boyLat;
+          let liveBoyLng = order.boyLng;
+          
+          if (order.deliveryBoyId && (!liveBoyLat || !liveBoyLng)) {
+              try {
+                  const boySnap = await getDoc(doc(db, "users", order.deliveryBoyId));
+                  if (boySnap.exists()) {
+                      liveBoyLat = boySnap.data().lat;
+                      liveBoyLng = boySnap.data().lng;
+                  }
+              } catch(e) { console.log("Error fetching boy location", e); }
+          }
+
+          // 🚀 দোকানদার হলে: ডেলিভারি বয় তার দোকানে আসছে (boyLat -> shopLat)
+          // 🚀 কাস্টমার হলে: ডেলিভারি বয় তার বাড়িতে আসছে (shopLat -> lat)
+          let startLat = currentRole === 'shopkeeper' ? (liveBoyLat || 22.5726) : order.shopLat;
+          let startLng = currentRole === 'shopkeeper' ? (liveBoyLng || 88.3639) : order.shopLng;
           let endLat = currentRole === 'shopkeeper' ? order.shopLat : order.lat;
           let endLng = currentRole === 'shopkeeper' ? order.shopLng : order.lng;
 
@@ -6908,25 +6939,62 @@ window.openTrackModal = function(orderId) {
                       }
 
                       if(osrmRouteData) {
-                          // (এখানে আপনার আগের distance calculation logic টুকু বসবে, যা আমি সংক্ষেপ করেছি)
                           const route = osrmRouteData;
                           const timePassedSec = (Date.now() - (order.trackingUpdatedAt?.toMillis() || Date.now())) / 1000;
-                          const totalDist = 5000; // ডেমো ডেটা, আসলে আপনার কোডে এটি ডাইনামিক হবে
+                          
+                          // মোট দূরত্ব বের করা
+                          const R = 6371; 
+                          let totalDistance = 0;
+                          for (let i = 0; i < route.length - 1; i++) {
+                              const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
+                              const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
+                              const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+                              totalDistance += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                          }
+
                           let coveredDistance = (speed * timePassedSec) / 3600;
-                          
-                          let currentIdx = Math.min(route.length - 1, Math.floor((coveredDistance / totalDist) * route.length));
-                          currentLat = route[currentIdx][1];
-                          currentLng = route[currentIdx][0];
-                          
-                          let remainingTimeMins = Math.max(0, Math.ceil(((totalDist - coveredDistance) / speed) * 60));
-                          document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
-                          
-                          if(currentIdx < route.length - 1) {
-                              bearing = getBearing(currentLat, currentLng, route[currentIdx+1][1], route[currentIdx+1][0]);
+                          let remainingDist = Math.max(0, totalDistance - coveredDistance);
+                          let remainingTimeMins = Math.max(0, Math.ceil((remainingDist / speed) * 60));
+
+                          if (remainingDist <= (speed/60)) {
+                              document.getElementById('track-eta').innerText = `পৌঁছে গেছেন!`;
+                              currentLat = endLat;
+                              currentLng = endLng;
+                          } else {
+                              document.getElementById('track-eta').innerText = `~ ${remainingTimeMins} মিনিট (AI)`;
+
+                              let targetDist = coveredDistance;
+                              let distAcc = 0;
+                              let currentIdx = 0;
+                              
+                              for (let i = 0; i < route.length - 1; i++) {
+                                  const dLat = (route[i+1][1] - route[i][1]) * Math.PI / 180;
+                                  const dLon = (route[i+1][0] - route[i][0]) * Math.PI / 180;
+                                  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(route[i][1] * Math.PI / 180) * Math.cos(route[i+1][1] * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+                                  const segDist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                                  
+                                  if(distAcc + segDist >= targetDist) {
+                                      currentIdx = i;
+                                      break;
+                                  }
+                                  distAcc += segDist;
+                              }
+                              
+                              currentLat = route[currentIdx][1];
+                              currentLng = route[currentIdx][0];
+
+                              if (currentIdx < route.length - 1) {
+                                  bearing = getBearing(currentLat, currentLng, route[currentIdx+1][1], route[currentIdx+1][0]);
+                              }
                           }
                       }
                   } catch(e) { console.log(e); }
               }
+          } else {
+              // 🟢 অনলাইন মোড (লাইভ লোকেশন)
+              currentLat = liveBoyLat || order.shopLat;
+              currentLng = liveBoyLng || order.shopLng;
+              document.getElementById('track-eta').innerText = `~ ১০ মিনিট (লাইভ)`;
           }
 
           // মার্কার বসানো
@@ -6945,8 +7013,7 @@ window.openTrackModal = function(orderId) {
       }, 3000);
     });
   }, 300);
-};
-      
+};      
 window.closeTrackModal = function() {
     document.getElementById('dlv-track-modal').classList.remove('active');
     if(liveTrackMap) { liveTrackMap.remove(); liveTrackMap = null; }
@@ -9101,6 +9168,97 @@ window.openMultiRoutePlanner = async function() {
 window.closeMultiRouteModal = function() {
     document.getElementById('dlv-multi-route-modal').classList.remove('active');
     if(multiRouteMap) { multiRouteMap.remove(); multiRouteMap = null; }
+};
+
+let deliveryLocMap = null;
+let deliveryLocMarker = null;
+let deliveryLocationWatchId = null;
+
+window.toggleDeliveryLocation = function(isChecked) {
+    const mapContainer = document.getElementById('delivery-location-map');
+    
+    if (isChecked) {
+        mapContainer.style.display = 'block';
+        
+        // ম্যাপ রিসেট বা তৈরি
+        if (!deliveryLocMap) {
+            deliveryLocMap = L.map('delivery-location-map').setView([22.5726, 88.3639], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(deliveryLocMap);
+            setTimeout(() => deliveryLocMap.invalidateSize(), 300);
+        }
+
+        // 🚀 ব্রাউজারের জিওলোকেশন ট্র্যাকিং চালু করা
+        if (navigator.geolocation) {
+            deliveryLocationWatchId = navigator.geolocation.watchPosition(
+                async (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    // ম্যাপে মার্কার বসানো বা আপডেট করা
+                    if (deliveryLocMarker) {
+                        deliveryLocMarker.setLatLng([lat, lng]);
+                    } else {
+                        deliveryLocMarker = L.marker([lat, lng], {
+                            icon: L.divIcon({ html: '<div style="font-size:24px;">🛵</div>', className: 'custom-icon', iconSize: [30, 30] })
+                        }).addTo(deliveryLocMap);
+                    }
+                    deliveryLocMap.setView([lat, lng], 16);
+
+                    // 🚀 ফায়ারবেসে ডেলিভারি বয়ের লোকেশন আপডেট করা
+                    try {
+                        await updateDoc(doc(db, "users", currentUser.uid), {
+                            lat: lat,
+                            lng: lng,
+                            lastLocationUpdate: serverTimestamp()
+                        });
+                        
+                        // 🚀 যদি ডেলিভারি বয়ের কোনো অ্যাক্টিভ অর্ডার থাকে, তবে সেই অর্ডারেও লোকেশন আপডেট করা
+                        const activeOrdersSnap = await getDocs(query(
+                            collection(db, "orders"), 
+                            where("deliveryBoyId", "==", currentUser.uid), 
+                            where("status", "in", ["assigned", "picked_up"])
+                        ));
+                        
+                        activeOrdersSnap.forEach(async (orderDoc) => {
+                            await updateDoc(doc(db, "orders", orderDoc.id), {
+                                boyLat: lat,
+                                boyLng: lng
+                            });
+                        });
+
+                    } catch (e) {
+                        console.warn("লোকেশন আপডেট ব্যর্থ:", e);
+                    }
+                },
+                (error) => {
+                    alert("লোকেশন পাওয়া যায়নি! দয়া করে আপনার ফোনের GPS ও লোকেশন পারমিশন চেক করুন।");
+                    console.error("Geolocation Error:", error);
+                    document.getElementById('delivery-location-toggle').checked = false;
+                    toggleDeliveryLocation(false);
+                },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+            );
+        } else {
+            alert("আপনার ব্রাউজার লোকেশন সাপোর্ট করে না।");
+        }
+    } else {
+        // 🚀 লোকেশন ট্র্যাকিং বন্ধ করা
+        mapContainer.style.display = 'none';
+        if (deliveryLocationWatchId !== null) {
+            navigator.geolocation.clearWatch(deliveryLocationWatchId);
+            deliveryLocationWatchId = null;
+        }
+        if (deliveryLocMap) {
+            deliveryLocMap.remove();
+            deliveryLocMap = null;
+            deliveryLocMarker = null;
+        }
+        
+        // ডেটাবেসে লোকেশন null করে দেওয়া (যাতে কেউ ট্র্যাক না করতে পারে)
+        updateDoc(doc(db, "users", currentUser.uid), { lat: null, lng: null });
+    }
 };
 
 </script>
