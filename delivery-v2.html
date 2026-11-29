@@ -840,37 +840,54 @@
 </div>
     
     <!-- ==================== DELIVERY BOY DASHBOARD ==================== -->
-    <div id="dlv-view-delivery" class="mp-hidden">
-      <div class="dlv-dashboard-title">ডেলিভারি বয় ড্যাশবোর্ড</div>
-      <div class="dlv-status-toggle">
-        <div>
-          <span>আমার স্ট্যাটাস:</span>
-          <span id="dlv-online-status" style="color: var(--mp-danger);">🔴 অফলাইন</span>
-        </div>
-        <label class="dlv-switch">
-          <input type="checkbox" id="dlv-online-toggle" onchange="toggleDeliveryStatus(this)">
-          <span class="dlv-slider"></span>
-        </label>
-      </div>
-      <div class="dlv-wallet-header" style="background: linear-gradient(135deg, #0f9d58, #14b866);">
-        <div>
-          <div style="font-size: 12px; opacity: 0.9;">আজকের আয়</div>
-          <div class="dlv-wallet-balance" id="dlv-today-earnings">₹0.00</div>
-        </div>
-      </div>
-      <div class="mp-card" id="dlv-live-orders-container" style="display: none;">
-        <h3>🔔 লাইভ অর্ডার (বিড করুন)</h3>
-        <div id="dlv-live-orders"></div>
-      </div>
-      <div class="mp-card" id="dlv-active-order-container" style="display: none; border: 2px solid var(--mp-success);">
-        <h3 style="color: var(--mp-success);">🚀 চলমান ডেলিভারি</h3>
-        <div id="dlv-active-order-details"></div>
-      </div>
-      <div class="mp-card" id="dlv-offline-msg" style="text-align: center; padding: 30px;">
-        <div style="font-size: 40px; margin-bottom: 10px;">😴</div>
-        <h3 style="color: var(--mp-text-light);">আপনি বর্তমানে অফলাইনে আছেন</h3>
-      </div>
+<div id="dlv-view-delivery" class="mp-hidden">
+  <div class="dlv-dashboard-title">ডেলিভারি বয় ড্যাশবোর্ড</div>
+  
+  <div class="dlv-status-toggle">
+    <div>
+      <span>আমার স্ট্যাটাস:</span>
+      <span id="dlv-online-status" style="color: var(--mp-danger);">🔴 অফলাইন</span>
     </div>
+    <label class="dlv-switch">
+      <input type="checkbox" id="dlv-online-toggle" onchange="toggleDeliveryStatus(this)">
+      <span class="dlv-slider"></span>
+    </label>
+  </div>
+  
+  <div class="dlv-wallet-header" style="background: linear-gradient(135deg, #0f9d58, #14b866);">
+    <div>
+      <div style="font-size: 12px; opacity: 0.9;">আজকের আয়</div>
+      <div class="dlv-wallet-balance" id="dlv-today-earnings">₹0.00</div>
+    </div>
+  </div>
+  
+  <div class="mp-card" id="dlv-live-orders-container" style="display: none;">
+    <h3>🔔 লাইভ অর্ডার (বিড করুন)</h3>
+    <div id="dlv-live-orders"></div>
+  </div>
+
+  <!-- 🚀 ডেলিভারি বয়ের চলমান অর্ডার সেকশন -->
+  <div class="mp-card" id="dlv-active-order-container" style="display: none; border: 2px solid var(--mp-success);">
+    
+    <!-- টাইটেল এবং স্মার্ট রুট বাটন -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+      <h3 style="color: var(--mp-success); margin: 0;">🚀 চলমান ডেলিভারি</h3>
+      
+      <!-- 🚀 এখানে স্মার্ট রুট বাটনটি বসানো হলো -->
+      <button class="mp-btn" style="width: auto; margin: 0; padding: 8px 12px; background: #1a73e8; color: white; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 5px;" onclick="openMultiRoutePlanner()">
+        🗺️ স্মার্ট রুট
+      </button>
+    </div>
+
+    <!-- এখানে অর্ডারের ডিটেইলস লোড হবে -->
+    <div id="dlv-active-order-details"></div>
+  </div>
+
+  <div class="mp-card" id="dlv-offline-msg" style="text-align: center; padding: 30px;">
+    <div style="font-size: 40px; margin-bottom: 10px;">😴</div>
+    <h3 style="color: var(--mp-text-light);">আপনি বর্তমানে অফলাইনে আছেন</h3>
+  </div>
+</div>
 
 <!-- ==================== MANAGER DASHBOARD ==================== -->
 <div id="dlv-view-manager" class="mp-hidden">
