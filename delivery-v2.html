@@ -6689,14 +6689,6 @@ window.searchPinUsers = async function() {
     } catch (e) { alert("রেটিং সেভ হয়নি!"); }
   };
 
- 
-// 🚀 দুইটি পয়েন্টের মধ্যেকার অ্যাঙ্গেল বের করার ফাংশন
-function getBearing(lat1, lon1, lat2, lon2) {
-    const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
-    const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
-              Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
-    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; // ডিগ্রি (0-360)
-}
   
   // ==================== SMART TRACKING & AI LOGIC (PART 4) ====================
 
