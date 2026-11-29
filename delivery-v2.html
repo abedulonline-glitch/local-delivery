@@ -3063,7 +3063,7 @@ window.finalizeOrderAndPay = function() {
   }
 };
   // ২. পেমেন্ট সিলেক্ট করার পর অর্ডার সেভ করা
-  window.finalizeSmartCartOrder = async function(paymentMethod) {
+window.finalizeSmartCartOrder = async function(paymentMethod) {
     const btn = document.querySelector(`#dlv-payment-modal .mp-btn-success`);
     btn.innerText = "⏳ প্রসেস হচ্ছে..."; btn.disabled = true;
 
@@ -3075,7 +3075,7 @@ window.finalizeOrderAndPay = function() {
     if (paymentMethod === 'wallet') {
       if ((globalUserData.walletBalance || 0) < finalTotal) {
         alert("দুঃখিত, ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই!");
-        btn.innerText = "💳 ওয়ালেট"; btn.disabled = false; return;
+        btn.innerText = "💳 ওয়ালেট"; btn.disabled = false; return;
       }
     }
 
@@ -3099,17 +3099,21 @@ window.finalizeOrderAndPay = function() {
         }, 0);
 
         let currentShopName = shopItems[0].shopName || 'Unknown Shop';
-        let currentShopLat = shopItems[0].shopLat || 0;
-        let currentShopLng = shopItems[0].shopLng || 0;
-
-        // 🚀 নতুন: দোকানের পিনকোড বের করা (যাতে ম্যানেজার সহজে খুঁজে পায়)
         let currentShopPin = "000000";
+        let currentShopLat = 0;
+        let currentShopLng = 0;
+
+        // 🚀 সমাধান: প্রোডাক্ট থেকে না নিয়ে, সরাসরি Shopkeeper-এর প্রোফাইল থেকে লোকেশন ও পিনকোড আনা
         try {
             const shopSnap = await getDoc(doc(db, "users", shopId));
-            if(shopSnap.exists() && shopSnap.data().pinCode) {
-                currentShopPin = shopSnap.data().pinCode;
+            if(shopSnap.exists()) {
+                const shopData = shopSnap.data();
+                currentShopLat = shopData.lat || 0;
+                currentShopLng = shopData.lng || 0;
+                currentShopPin = shopData.pinCode || "000000";
+                currentShopName = shopData.name || currentShopName;
             }
-        } catch(e) { console.warn("Shop pin fetch failed"); }
+        } catch(e) { console.warn("Shop data fetch failed", e); }
 
         const currentAddress = customerAddresses[customerAddresses.length - 1];
         
@@ -3119,16 +3123,14 @@ window.finalizeOrderAndPay = function() {
           customerName: globalUserData.name || 'Customer', 
           shopId: shopId,
           shopName: currentShopName,
-          shopLat: currentShopLat,
-          shopLng: currentShopLng,
-          shopLat: shopData.lat,  // 🚀 দোকানের লোকেশন
-          shopLng: shopData.lng,  // 🚀 দোকানের লোকেশন
-          // 🚀 নতুন যোগ করা হলো: shopPinCode
+          
+          // 🚀 এখন দোকানের সঠিক লোকেশন সেভ হবে
+          shopLat: currentShopLat,  
+          shopLng: currentShopLng,  
           shopPinCode: currentShopPin, 
 
           items: shopItems,
           price: shopTotal,
-                   // 🚀 ফিক্স: সরাসরি ক্যালকুলেটেড ডেলিভারি চার্জ ব্যবহার করা
           deliveryCharge: window.currentCartDeliveryCharge || 0, 
           totalPaidByCustomer: finalTotal, 
           otp: otp,
@@ -3154,13 +3156,13 @@ window.finalizeOrderAndPay = function() {
       document.getElementById('dlv-payment-modal').classList.remove('active');
       smartCart = [];
       updateSmartCartUI();
-      alert(`✅ অর্ডার সফলভাবে প্লেস হয়েছে!\n\n🔑 ডেলিভারির জন্য OTP: ${otp}`);
+      alert(`✅ অর্ডার সফলভাবে প্লেস হয়েছে!\n\n🔑 ডেলিভারির জন্য OTP: ${otp}`);
 
     } catch (e) {
       console.error(e);
-      alert("অর্ডার প্রসেস করতে সমস্যা হয়েছে!");
+      alert("অর্ডার প্রসেস করতে সমস্যা হয়েছে!");
     } finally {
-      btn.innerText = "💳 ওয়ালেট"; btn.disabled = false;
+      btn.innerText = "💳 ওয়ালেট"; btn.disabled = false;
     }
   };
       
