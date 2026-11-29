@@ -8893,13 +8893,11 @@ window.markOrderReady = async function(orderId) {
         alert("❌ সমস্যা হয়েছে: " + error.message);
     }
 };
-
 let multiRouteMap = null;
 
 window.openMultiRoutePlanner = async function() {
     document.getElementById('dlv-multi-route-modal').classList.add('active');
     
-    // ম্যাপ রিসেট
     if(multiRouteMap) { multiRouteMap.remove(); multiRouteMap = null; }
     
     setTimeout(() => {
@@ -8911,7 +8909,7 @@ window.openMultiRoutePlanner = async function() {
     }, 300);
 
     try {
-        // 🚀 ডেটাবেস থেকে ডেলিভারি বয়ের সমস্ত সক্রিয় অর্ডার আনা
+        // 🚀 ১. ডেটাবেস থেকে ডেলিভারি বয়ের সমস্ত সক্রিয় অর্ডার আনা (bidding বাদে)
         const q = query(
             collection(db, "orders"), 
             where("deliveryBoyId", "==", currentUser.uid), 
@@ -8921,67 +8919,78 @@ window.openMultiRoutePlanner = async function() {
         const snap = await getDocs(q);
         
         if (snap.empty) {
-            document.getElementById('multi-route-summary').innerText = "❌ কোনো চলমান অর্ডার পাওয়া যায়নি।";
+            document.getElementById('multi-route-summary').innerHTML = "<span style='color:red;'>❌ কোনো চলমান অর্ডার পাওয়া যায়নি।</span>";
             return;
         }
 
-        // 🚀 ১. ডেটা প্রসেস করা (ডেলিভারি বয়ের বর্তমান লোকেশন, দোকান এবং কাস্টমারের লিস্ট তৈরি)
-        let waypoints = [];
-        let uniqueShops = new Set();
+        // 🚀 ২. ডেটা প্রসেস করা
+        let uniqueShops = new Map(); // ডুপ্লিকেট দোকান এড়াতে Map ব্যবহার
         let customerLoc = null;
         let ordersData = [];
 
-        // ডেলিভারি বয়ের বর্তমান লোকেশন (ব্রাউজারের GPS থেকে অথবা ডেটাবেস থেকে)
+        // ডেলিভারি বয়ের বর্তমান লোকেশন (ব্রাউজারের GPS থেকে)
         navigator.geolocation.getCurrentPosition(async (position) => {
             const startLat = position.coords.latitude;
             const startLng = position.coords.longitude;
             
-            // 🚀 ২. রুট পয়েন্ট তৈরি: Start (বয়) -> Shops -> Customer
-            // OSRM API-এর ফরম্যাট: lon,lat;lon,lat
             let osrmCoords = `${startLng},${startLat}`;
             let markers = [];
 
-            // ডেলিভারি বয়ের স্টার্ট মার্কার
             markers.push({ lat: startLat, lng: startLng, icon: '🛵', title: 'আপনার অবস্থান' });
 
             snap.forEach(docSnap => {
                 const order = docSnap.data();
                 ordersData.push(order);
                 
-                // দোকানের মার্কার (ডুপ্লিকেট এড়াতে)
-                if(order.shopLat && order.shopLng && !uniqueShops.has(order.shopId)) {
-                    uniqueShops.add(order.shopId);
-                    markers.push({ lat: order.shopLat, lng: order.shopLng, icon: '🏪', title: order.shopName || 'দোকান' });
-                    osrmCoords += `;${order.shopLng},${order.shopLat}`;
+                // 🚀 শুধু পিকআপের আগের দোকানগুলো নেওয়া হচ্ছে
+                if (order.status === 'assigned' || order.status === 'bidding') {
+                    if(order.shopLat && order.shopLng && order.shopId && !uniqueShops.has(order.shopId)) {
+                        uniqueShops.set(order.shopId, { 
+                            lat: order.shopLat, 
+                            lng: order.shopLng, 
+                            name: order.shopName || 'দোকান' 
+                        });
+                    }
                 }
 
-                // কাস্টমারের লোকেশন (সব অর্ডারের কাস্টমার একই হলে একবার নিলেই হবে)
+                // কাস্টমারের লোকেশন
                 if(order.lat && order.lng && !customerLoc) {
                     customerLoc = { lat: order.lat, lng: order.lng };
                 }
             });
 
-            // কাস্টমারের লোকেশন রুটে যোগ করা
+            // 🚀 ৩. রুট তৈরি করা
+            // দোকানগুলো যোগ করা
+            uniqueShops.forEach((shop, shopId) => {
+                markers.push({ lat: shop.lat, lng: shop.lng, icon: '🏪', title: shop.name });
+                osrmCoords += `;${shop.lng},${shop.lat}`;
+            });
+
+            // কাস্টমারের লোকেশন যোগ করা
             if(customerLoc) {
                 markers.push({ lat: customerLoc.lat, lng: customerLoc.lng, icon: '🏠', title: 'কাস্টমার' });
                 osrmCoords += `;${customerLoc.lng},${customerLoc.lat}`;
             }
 
-            // 🚀 ৩. OSRM API-তে কল করা
+            // 🚀 ৪. যদি কোনো দোকান বা কাস্টমার লোকেশন না থাকে
+            if (uniqueShops.size === 0 && !customerLoc) {
+                document.getElementById('multi-route-summary').innerHTML = "<span style='color:red;'>❌ কোনো দোকান বা কাস্টমারের লোকেশন পাওয়া যায়নি।</span>";
+                return;
+            }
+
+            // 🚀 ৫. OSRM API-তে কল করা
             const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${osrmCoords}?overview=full&geometries=geojson`);
             const data = await res.json();
 
             if(data.routes && data.routes.length > 0) {
                 const route = data.routes[0];
                 
-                // 🚀 ৪. ম্যাপে রাস্তা আঁকা
                 const latLngs = route.geometry.coordinates.map(coord => [coord[1], coord[0]]);
                 const polyline = L.polyline(latLngs, {color: '#1a73e8', weight: 5, opacity: 0.7}).addTo(multiRouteMap);
                 
-                // ম্যাপ জুম করা
                 multiRouteMap.fitBounds(polyline.getBounds(), { padding: [50, 50] });
 
-                // 🚀 ৫. মার্কার বসানো
+                // মার্কার বসানো
                 markers.forEach(m => {
                     L.marker([m.lat, m.lng], {
                         icon: L.divIcon({ html: `<div style="font-size:24px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));">${m.icon}</div>`, className: 'custom-icon', iconSize: [30, 30] })
@@ -8991,22 +9000,25 @@ window.openMultiRoutePlanner = async function() {
                 // 🚀 ৬. স্ট্যাটাস আপডেট
                 const distanceKm = (route.distance / 1000).toFixed(1);
                 const durationMins = Math.ceil(route.duration / 60);
+                
+                // যদি দোকান না থাকে (শুধু কাস্টমারের কাছে যাচ্ছে)
+                const shopCount = uniqueShops.size;
+                
                 document.getElementById('multi-route-summary').innerHTML = `
                     📍 মোট দূরত্ব: <b>${distanceKm} কিমি</b> <br>
                     ⏱️ আনুমানিক সময়: <b>${durationMins} মিনিট</b> <br>
-                    🏪 মোট দোকান: <b>${uniqueShops.size} টি</b>
+                    🏪 পিকআপের জন্য বাকি দোকান: <b>${shopCount} টি</b>
                 `;
             } else {
-                document.getElementById('multi-route-summary').innerText = "❌ রাস্তা খুঁজে পাওয়া যায়নি।";
+                document.getElementById('multi-route-summary').innerHTML = "<span style='color:red;'>❌ রাস্তা খুঁজে পাওয়া যায়নি।</span>";
             }
         }, (error) => {
-            // যদি GPS ব্লক থাকে তবে ডেটাবেসের দোকান থেকে রুট শুরু হবে
-            alert("আপনার লোকেশন পাওয়া যায়নি! দয়া করে GPS অন করুন।");
+            document.getElementById('multi-route-summary').innerHTML = "<span style='color:red;'>❌ আপনার লোকেশন পাওয়া যায়নি! GPS অন করুন।</span>";
         });
 
     } catch (error) {
         console.error("Error fetching orders:", error);
-        document.getElementById('multi-route-summary').innerText = "❌ ডেটা লোড করতে সমস্যা হচ্ছে।";
+        document.getElementById('multi-route-summary').innerHTML = "<span style='color:red;'>❌ ডেটা লোড করতে সমস্যা হচ্ছে।</span>";
     }
 };
 
