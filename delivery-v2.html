@@ -489,8 +489,7 @@
         <h4 style="margin-bottom: 10px;">CSV ফাইল আপলোড করুন</h4>
         <p style="font-size: 12px; color: #666; margin-bottom: 15px;">সঠিক ফরম্যাটে সেভ করা CSV ফাইল সিলেক্ট করুন।</p>
         <button class="mp-btn mp-btn-primary" onclick="document.getElementById('bulk-csv-input').click()" style="width: auto; padding: 8px 20px;">ফাইল সিলেক্ট করুন</button>
-        <input type="file" id="bulk-csv-input" accept=".csv" style="display: none;" onchange="handleCSVUpload(event)">
-        
+        <input type="file" id="bulk-image-input" accept="image/*" multiple style="display: none;" onchange="handleBulkImages(event)">
         <div style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;">
           <a href="#" onclick="downloadCSVTemplate(event)" style="font-size: 12px; color: var(--mp-primary); font-weight: bold; text-decoration: underline;">⬇️ স্যাম্পল CSV টেমপ্লেট ডাউনলোড করুন</a>
         </div>
@@ -8353,16 +8352,34 @@ let currentBulkRole = 'admin'; // ডিফল্ট
 
 // ১. বাল্ক এডিটর ওপেন করা
 window.openBulkEditor = function() {
-  currentBulkRole = userRole; // 'admin' অথবা 'shopkeeper'
-  document.getElementById('bulk-editor-mode-label').innerText = `মোড: ${currentBulkRole === 'admin' ? 'অ্যাডমিন (মাস্টার প্রোডাক্ট)' : 'দোকানদার (নিজস্ব স্টোর)'}`;
-  
-  // মোড অনুযায়ী কলাম হেডার তৈরি
-  renderBulkTableHeaders();
-  
-  // টেবিল রিসেট
-  clearBulkTable();
-  
-  document.getElementById('dlv-bulk-editor-modal').classList.add('active');
+  try {
+    // 🚀 currentBulkRole ঠিক করা (Admin নাকি Shopkeeper)
+    currentBulkRole = window.currentUserRole || 'shopkeeper'; 
+    console.log("Bulk Editor Mode:", currentBulkRole);
+
+    const modeLabel = document.getElementById('bulk-editor-mode-label');
+    if (modeLabel) {
+        modeLabel.innerText = `মোড: ${currentBulkRole === 'admin' ? 'অ্যাডমিন (মাস্টার প্রোডাক্ট)' : 'দোকানদার (নিজস্ব স্টোর)'}`;
+    }
+    
+    // মোড অনুযায়ী কলাম হেডার তৈরি
+    renderBulkTableHeaders();
+    
+    // টেবিল রিসেট
+    clearBulkTable();
+    
+    // মডাল ওপেন করা
+    const modal = document.getElementById('dlv-bulk-editor-modal');
+    if (modal) {
+        modal.classList.add('active');
+    } else {
+        alert("বাল্ক এডিটর মডাল (HTML) খুঁজে পাওয়া যায়নি!");
+        console.error("Element with ID 'dlv-bulk-editor-modal' not found.");
+    }
+  } catch (error) {
+    console.error("Error opening bulk editor:", error);
+    alert("বাল্ক এডিটর ওপেন করতে সমস্যা হয়েছে: " + error.message);
+  }
 };
 
 // ২. ট্যাব সুইচ লজিক
@@ -8432,10 +8449,7 @@ window.handleBulkImages = function(event) {
   const files = event.target.files;
   if (!files || files.length === 0) return;
 
-  // আগের ডেটা ক্লিয়ার করা (ঐচ্ছিক, চাইলে রেখে দিতে পারেন)
-  // clearBulkTable();
-
-  // আগে ফায়ারবেস থেকে ক্যাটাগরি লোড করে নেয়া (যদি আগে না লোড করা থাকে)
+  // আগে ফায়ারবেস থেকে ক্যাটাগরি লোড করে নেয়া
   loadBulkCategories();
 
   let processedCount = 0;
@@ -8445,18 +8459,16 @@ window.handleBulkImages = function(event) {
     reader.onload = function(e) {
       const base64Img = e.target.result;
       
-      // 🚀 স্মার্ট নাম এক্সট্রাকশন: ফাইলের নাম থেকে .jpg, .png বাদ দেওয়া এবং আন্ডারস্কোর (_) কে স্পেসে রূপান্তর করা
+      // 🚀 ফাইলের নাম থেকে অটো প্রোডাক্টের নাম তৈরি
       let autoName = file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ").replace(/-/g, " ");
-      // প্রথম অক্ষর বড় হাতের করা
       autoName = autoName.charAt(0).toUpperCase() + autoName.slice(1);
 
       // টেবিলে নতুন রো যোগ করা
       appendBulkRow(base64Img, autoName);
       
       processedCount++;
-      // সব প্রসেস শেষ হলে ইনপুট বক্স রিসেট করা যাতে আবার একই ছবি সিলেক্ট করা যায়
       if (processedCount === files.length) {
-        event.target.value = ''; 
+        event.target.value = ''; // ইনপুট রিসেট
       }
     };
     reader.readAsDataURL(file);
