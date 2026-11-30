@@ -1872,23 +1872,17 @@
     <h3 style="margin-bottom: 15px; color: var(--mp-primary);">🏷️ মাস্টার প্রোডাক্ট (টেমপ্লেট)</h3>
     <p style="font-size: 12px; color: #666; margin-bottom: 15px;">অ্যাডমিন শুধু প্রোডাক্টের নাম ও ছবি দেবেন। দাম, ওজন ও ইউনিট দোকানদার বসাবেন।</p>
     
-    <!-- প্রোডাক্টের নাম -->
     <div class="dlv-form-group">
       <label>প্রোডাক্টের নাম *</label>
       <input type="text" id="mp-name" class="dlv-input" placeholder="যেমন: মিনিকেট চাল">
     </div>
 
-    <!-- ক্যাটাগরি সেকশন -->
+    <!-- 🚀 ক্যাটাগরি ড্রপডাউন (এখানে onchange ইভেন্ট যুক্ত করা হলো) -->
     <div class="dlv-form-group">
       <label>ক্যাটাগরি *</label>
-      <select id="mp-category" class="dlv-input">
-        <!-- Options এখানে লোড হবে -->
+      <select id="mp-category" class="dlv-input" onchange="handleCategorySelect(this)">
+        <!-- JS থেকে অপশন লোড হবে -->
       </select>
-      
-      <!-- ড্রপডাউনের ঠিক নিচে সুন্দর প্লাস বাটন -->
-      <button type="button" class="mp-btn" style="margin-top: 8px; padding: 8px; font-size: 12px; background: #e6f4ea; color: var(--mp-success); font-weight: bold; border: 1px dashed var(--mp-success); display: flex; justify-content: center; align-items: center; gap: 5px;" onclick="quickAddCategory()">
-        ➕ নতুন ক্যাটাগরি যোগ করুন
-      </button>
     </div>
 
     <!-- প্রোডাক্টের ছবি -->
@@ -1905,6 +1899,7 @@
     <button class="mp-btn mp-btn-success" onclick="saveMasterProduct()">💾 সেভ করুন</button>
   </div>
 </div>
+    
 <!-- Edit Master Product Modal (Fixed) -->
 <div id="dlv-edit-mp-modal" class="dlv-modal-overlay">
   <div class="dlv-modal-content" style="max-height: 90vh; overflow-y: auto;">
@@ -7619,38 +7614,50 @@ window.clearImageSearch = function() {
   }
   // ==================== CATEGORY DYNAMIC & SUGGESTION LOGIC (PART 2) ====================
 
-  // ১. সব জায়গায় ক্যাটাগরি ড্রপডাউন লোড করা
-  // ১. ড্রপডাউনে ক্যাটাগরি লোড করা
+// ১. ড্রপডাউনে ক্যাটাগরি লোড করা
 function loadCategoriesForDropdowns() {
     onSnapshot(collection(db, "categories"), (snap) => {
-      // 🚀 সুন্দর ডিফল্ট অপশন
-      let options = '<option value="" disabled selected>-- ক্যাটাগরি সিলেক্ট করুন --</option>';
-      snap.forEach(doc => {
-        const cat = doc.data();
-        options += `<option value="${cat.name}">${cat.name}</option>`;
-      });
+        // 🚀 ডিফল্ট অপশন এবং একদম শেষে "+ নতুন ক্যাটাগরি" অপশন
+        let options = '<option value="" disabled selected>-- ক্যাটাগরি সিলেক্ট করুন --</option>';
+        
+        snap.forEach(doc => {
+            const cat = doc.data();
+            options += `<option value="${cat.name}">${cat.name}</option>`;
+        });
+        
+        // 🚀 ম্যাজিক: একদম শেষে প্লাস অপশনটি যুক্ত করা হলো
+        options += `<option value="ADD_NEW" style="color: #0f9d58; font-weight: bold; background: #e6f4ea;">➕ নতুন ক্যাটাগরি যোগ করুন</option>`;
 
-      const mpSelect = document.getElementById('mp-category');
-      if(mpSelect) mpSelect.innerHTML = options;
+        // সব ড্রপডাউনে অপশনগুলো বসানো
+        const mpSelect = document.getElementById('mp-category');
+        if(mpSelect) mpSelect.innerHTML = options;
 
-      const cpSelect = document.getElementById('cp-category');
-      if(cpSelect) cpSelect.innerHTML = options;
-      
-      // 🚀 বাল্ক এডিটরেও ক্যাটাগরি লোড করা
-      const bulkSelects = document.querySelectorAll('.bulk-category-select');
-      bulkSelects.forEach(select => select.innerHTML = options);
+        const cpSelect = document.getElementById('cp-category');
+        if(cpSelect) cpSelect.innerHTML = options;
+        
+        const bulkSelects = document.querySelectorAll('.bulk-category-select');
+        bulkSelects.forEach(select => select.innerHTML = options);
     });
 }
 
-// ২. নতুন ক্যাটাগরি অ্যাড করার ফাংশন (স্মার্ট প্রম্পট)
-window.quickAddCategory = async function() {
-    // প্রম্পটের বদলে আমরা সুন্দর একটি ইনপুট নিতে পারি, তবে আপাতত প্রম্পটই ব্যবহার করছি
-    const newCategory = prompt("নতুন ক্যাটাগরির নাম লিখুন:");
-    
-    if (!newCategory || newCategory.trim() === '') return;
+// ২. ড্রপডাউনে প্লাস অপশন সিলেক্ট করলে যা হবে
+window.handleCategorySelect = function(selectElement) {
+    if (selectElement.value === 'ADD_NEW') {
+        // সিলেক্ট করার সাথে সাথে প্রম্পট ওপেন হবে
+        const newCategory = prompt("নতুন ক্যাটাগরির নাম লিখুন:");
+        
+        if (newCategory && newCategory.trim() !== '') {
+            // ফায়ারবেসে সেভ করার ফাংশন কল
+            quickAddCategory(newCategory.trim());
+        }
+        
+        // কাজ শেষে ড্রপডাউনটি আবার ডিফল্ট (খালি) অবস্থায় ফিরিয়ে আনা
+        selectElement.value = ""; 
+    }
+};
 
-    const catName = newCategory.trim();
-
+// ৩. নতুন ক্যাটাগরি ফায়ারবেসে সেভ করা
+window.quickAddCategory = async function(catName) {
     try {
         // চেক করা এই নামে আগে থেকেই কোনো ক্যাটাগরি আছে কি না
         const q = query(collection(db, "categories"), where("name", "==", catName));
@@ -7669,14 +7676,13 @@ window.quickAddCategory = async function() {
         });
 
         alert(`✅ "${catName}" ক্যাটাগরি সফলভাবে যুক্ত হয়েছে!`);
-        // onSnapshot থাকায় ড্রপডাউন অটোমেটিক আপডেট হয়ে যাবে। 
+        // onSnapshot থাকায় ড্রপডাউন অটোমেটিক আপডেট হয়ে যাবে এবং নতুন ক্যাটাগরিটি লিস্টে চলে আসবে।
 
     } catch (e) {
         console.error("Error adding category:", e);
         alert("ক্যাটাগরি যুক্ত করতে সমস্যা হয়েছে: " + e.message);
     }
 };
-
   // ২. দোকানদার কর্তৃক সাজেশন পাঠানো
   window.sendCategorySuggestion = async function() {
     const input = document.getElementById('shop-cat-suggestion');
