@@ -8371,12 +8371,14 @@ async function assignClosestDeliveryBoy(orderId, order) {
   }
     
     // 🚀 এই ফাংশনটি আপনার কোডে আগে থেকেই আছে, শুধু নিচের লাইনগুলো ঠিক করে নিন
-   // 🚀 নতুন: ইউনিট পরিবর্তন হলে ওজন ফিল্ড কাস্টমাইজ করা
+  // 🚀 নতুন: ইউনিট পরিবর্তন হলে ওজন ও স্টক ইউনিট অটো-সিঙ্ক
   window.handleUnitChange = function(unit) {
     const weightContainer = document.getElementById('sp-weight-container');
     const weightInput = document.getElementById('sp-base-weight');
+    const stockUnitDisplay = document.getElementById('sp-stock-unit-display');
+    const stockUnitHidden = document.getElementById('sp-stock-unit');
     
-    // 🚀 ১. ওজন ইনপুট ফিল্ড সবসময় এনাবল থাকবে (যাতে ইউজার নিজের ওজন লিখতে পারে)
+    // ১. ওজন ফিল্ড এনাবল রাখা
     if (weightInput) {
         weightInput.disabled = false;
         weightInput.style.backgroundColor = '#fff';
@@ -8385,20 +8387,26 @@ async function assignClosestDeliveryBoy(orderId, order) {
         weightContainer.style.opacity = '1';
     }
 
-    // 🚀 ২. যদি ইউনিট box বা pcs হয়, তবে আগের ১ বা ০ ভ্যালু মুছে খালি করে দেওয়া
+    // ২. বেস ইউনিট সিলেক্ট করলে স্টক ইউনিটেও সেটি বসানো
+    if (stockUnitDisplay && stockUnitHidden) {
+        stockUnitDisplay.value = unit;
+        stockUnitHidden.value = unit; // ব্যাকএন্ডে সেভ হওয়ার জন্য ভ্যালু আপডেট
+    }
+
+    // ৩. বক্স বা পিস হলে ওজনের ঘর খালি করা
     if (unit === 'pcs' || unit === 'box' || unit === 'sqft') {
         if (weightInput && (weightInput.value === '1' || weightInput.value === '0')) {
             weightInput.value = ''; // খালি করা হলো
             weightInput.placeholder = `১ ${unit} এর ওজন`;
         }
     } else {
-        // kg বা ltr হলে আগের ভ্যালু মুছে ফেলা (ঐচ্ছিক)
         if (weightInput && weightInput.value === '1') {
             weightInput.value = '';
         }
         if (weightInput) weightInput.placeholder = '0';
     }
   };
+
   // 🚀 নতুন: কাস্টম ইউনিট যোগ করার ফাংশন
   window.checkCustomUnit = function(selectEl) {
     if (selectEl.value === 'add_new') {
