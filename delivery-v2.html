@@ -9424,16 +9424,14 @@ window.confirmOfflineMode = async function() {
 };
 
 window.approveProductRequest = async function(requestId, name, category, imageUrl) {
-    const confirmApprove = confirm(`আপনি কি "${name}" প্রোডাক্টটি অ্যাপ্রুভ করতে চান?`);
-    if (!confirmApprove) return;
+    if(!confirm(`আপনি কি "${name}" প্রোডাক্টটি অ্যাপ্রুভ করতে চান?`)) return;
 
     try {
         let generatedVectorStr = "";
         
-        // 🚀 ১. অ্যাডমিন অ্যাপ্রুভ করলে তখনই AI ভেক্টর জেনারেট হবে
+        // ১. AI ভেক্টর জেনারেশন (আপনার আগের কোড অনুযায়ী)
         if (imageUrl && window.CLIPVisionModelWithProjection) {
             try {
-                alert("🧠 অ্যাডমিন অ্যাপ্রুভ করেছেন! AI ভেক্টর তৈরি হচ্ছে...");
                 if (!window.clipProcessor) {
                     window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
                     window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
@@ -9441,31 +9439,23 @@ window.approveProductRequest = async function(requestId, name, category, imageUr
                 const image = await window.RawImage.fromURL(imageUrl);
                 const image_inputs = await window.clipProcessor(image);
                 const { image_embeds } = await window.clipVisionModel(image_inputs);
-                const vectorArray = Array.from(image_embeds.data).slice(0, 256);
-                generatedVectorStr = JSON.stringify(vectorArray);
-                console.log("✅ Vector Generated on Approval");
-            } catch (error) { 
-                console.error("Vector Error on Approval:", error); 
-            }
+                generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
+            } catch (error) { console.error("Vector Error:", error); }
         }
 
-        // 🚀 ২. মাস্টার প্রোডাক্ট কালেকশনে সেভ করা
+        // ২. মাস্টার প্রোডাক্টে সেভ করা
         await addDoc(collection(db, "master_products"), {
             name: name, 
             category: category, 
             image: imageUrl || null, 
             imageVector: generatedVectorStr, 
-            createdAt: serverTimestamp(),
-            addedBy: currentUser.uid
+            createdAt: serverTimestamp()
         });
 
-        // 🚀 ৩. রিকোয়েস্টটি ডিলিট বা স্ট্যাটাস আপডেট করা
-        await updateDoc(doc(db, "product_requests", requestId), {
-            status: 'approved'
-        });
+        // 🚀 ৩. সবচেয়ে গুরুত্বপূর্ণ ধাপ: রিকোয়েস্টটি ডেটাবেস থেকে ডিলিট করে দেওয়া
+        await deleteDoc(doc(db, "product_requests", requestId));
         
-        // চাইলে এখানে deleteDoc(doc(db, "product_requests", requestId)) করেও মুছে ফেলা যেতে পারে।
-        alert("✅ প্রোডাক্ট অ্যাপ্রুভ হয়েছে এবং মাস্টার লিস্টে যুক্ত হয়েছে!");
+        // আলাদা অ্যালার্ট দেওয়ার দরকার নেই, onSnapshot অটোমেটিক UI আপডেট করে দেবে।
 
     } catch (e) {
         console.error("Approval Error:", e);
@@ -9476,55 +9466,50 @@ window.approveProductRequest = async function(requestId, name, category, imageUr
 // 🚀 বাতিল করার ফাংশনটি যদি আগে না থাকে
 window.rejectProductRequest = async function(requestId) {
     if(!confirm("আপনি কি এই রিকোয়েস্টটি বাতিল করতে চান?")) return;
+    
     try {
-        await updateDoc(doc(db, "product_requests", requestId), { status: 'rejected' });
-        // অথবা সম্পূর্ণ মুছে ফেলতে: await deleteDoc(doc(db, "product_requests", requestId));
-        alert("রিকোয়েস্ট বাতিল করা হয়েছে।");
-    } catch(e) { alert("বাতিল করতে সমস্যা হয়েছে!"); }
+        // 🚀 রিকোয়েস্টটি সরাসরি ডিলিট করে দেওয়া
+        await deleteDoc(doc(db, "product_requests", requestId));
+        // onSnapshot অটোমেটিক লিস্ট থেকে সরিয়ে দেবে।
+    } catch(e) { 
+        alert("বাতিল করতে সমস্যা হয়েছে!"); 
+    }
 };
 
-window.loadAdminCategoryRequests = async function() {
+window.loadAdminCategoryRequests = function() {
     const list = document.getElementById('admin-category-requests');
     if (!list) return;
 
-    try {
-        // 🚀 শুধুমাত্র pending স্ট্যাটাসের রিকোয়েস্টগুলো লোড করা
-        const q = query(collection(db, "product_requests"), where("status", "==", "pending"));
+    // 🚀 শুধুমাত্র pending স্ট্যাটাসের রিকোয়েস্টগুলো লোড করা হবে
+    const q = query(collection(db, "product_requests"), where("status", "==", "pending"));
+    
+    onSnapshot(q, (snap) => {
+        if (snap.empty) {
+            list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো নতুন প্রোডাক্ট রিকোয়েস্ট নেই।</div>';
+            return;
+        }
         
-        onSnapshot(q, (snap) => {
-            if (snap.empty) {
-                list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো নতুন প্রোডাক্ট রিকোয়েস্ট নেই।</div>';
-                return;
-            }
-            
-            let html = '';
-            snap.forEach(docSnap => {
-                const req = docSnap.data();
-                html += `
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <img src="${req.image || 'https://via.placeholder.com/40'}" style="width: 40px; height: 40px; border-radius: 6px; object-fit: cover;">
-                    <div>
-                      <div style="font-size: 13px; font-weight: bold; color: var(--mp-primary);">${req.name}</div>
-                      <div style="font-size: 11px; color: #666;">ক্যাটাগরি: ${req.category} | দোকান: ${req.shopName}</div>
-                    </div>
-                  </div>
-                  <div style="display: flex; gap: 5px;">
-                    <button onclick="approveProductRequest('${docSnap.id}', '${req.name}', '${req.category}', '${req.image || ''}')" style="background:#e6f4ea; border:none; color:var(--mp-success); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">✅ অ্যাপ্রুভ</button>
-                    <button onclick="rejectProductRequest('${docSnap.id}')" style="background:#fce8e6; border:none; color:var(--mp-danger); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">❌ বাতিল</button>
-                  </div>
+        let html = '';
+        snap.forEach(docSnap => {
+            const req = docSnap.data();
+            html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <img src="${req.image || 'https://via.placeholder.com/40'}" style="width: 40px; height: 40px; border-radius: 6px; object-fit: cover;">
+                <div>
+                  <div style="font-size: 13px; font-weight: bold; color: var(--mp-primary);">${req.name}</div>
+                  <div style="font-size: 11px; color: #666;">ক্যাটাগরি: ${req.category} | দোকান: ${req.shopName}</div>
                 </div>
-                `;
-            });
-            list.innerHTML = html;
-        }, (error) => {
-            console.error("Request load error:", error);
-            list.innerHTML = `<div style="color:red; font-size:12px;">রিকোয়েস্ট লোড করতে সমস্যা: ${error.message}</div>`;
+              </div>
+              <div style="display: flex; gap: 5px;">
+                <button onclick="approveProductRequest('${docSnap.id}', '${req.name}', '${req.category}', '${req.image || ''}')" style="background:#e6f4ea; border:none; color:var(--mp-success); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">✅ অ্যাপ্রুভ</button>
+                <button onclick="rejectProductRequest('${docSnap.id}')" style="background:#fce8e6; border:none; color:var(--mp-danger); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">❌ বাতিল</button>
+              </div>
+            </div>
+            `;
         });
-
-    } catch (error) {
-        console.error("Category Requests Error:", error);
-    }
+        list.innerHTML = html;
+    });
 };
 
 </script>
