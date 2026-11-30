@@ -6434,110 +6434,67 @@ window.updateMasterProduct = async function() {
   
    // ==================== FIXED: MASTER PRODUCT SAVE ====================
 
-  window.saveMasterProduct = async function() {
-  // ১. ইনপুট ভ্যালু নেওয়া
+window.saveMasterProduct = async function() {
   const nameInput = document.getElementById('mp-name');
   const categoryInput = document.getElementById('mp-category');
   
-  if (!nameInput || !categoryInput) {
-      return alert("ফর্মের ইনপুট ফিল্ডগুলো খুঁজে পাওয়া যায়নি!");
-  }
-
+  if (!nameInput || !categoryInput) return alert("ফর্মের ইনপুট ফিল্ডগুলো খুঁজে পাওয়া যায়নি!");
   const name = nameInput.value.trim();
   const category = categoryInput.value;
   
   if (!name || !category) return alert("প্রোডাক্টের নাম এবং ক্যাটাগরি অবশ্যই দিতে হবে!");
 
-  // ২. বাটন ডিজেবল করা
+  // 🚀 বাটন সেফলি খোঁজা (যদি না থাকে তবে এরর দেবে না)
   const btn = document.getElementById('btn-save-mp');
-  const originalText = btn.innerText;
-  btn.innerText = "⏳ সেভ হচ্ছে..."; 
-  btn.disabled = true;
+  const originalText = btn ? btn.innerText : "💾 সেভ করুন";
+  if (btn) { btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true; }
 
   try {
-    // 🚀 ৩. বর্তমান ইউজারের রোল চেক করা (খুব জরুরি)
-    // আপনার অ্যাপে রোল যেভাবে সেভ হয়, সেটি এখানে চেক করা হচ্ছে
-    let isAdmin = false;
-    if (window.currentUserRole === 'admin' || (window.globalUserData && window.globalUserData.role === 'admin') || userRole === 'admin') {
-        isAdmin = true;
-    }
-
-    // ডিবাগ করার জন্য কনসোলে প্রিন্ট
-    console.log("Current Role isAdmin?", isAdmin);
-    console.log("Image URL:", uploadedImageUrl);
+    let isAdmin = (window.currentUserRole === 'admin' || (window.globalUserData && window.globalUserData.role === 'admin') || (typeof userRole !== 'undefined' && userRole === 'admin'));
 
     if (isAdmin) {
-        // 🚀 অ্যাডমিনের জন্য ভেক্টর জেনারেশন (CLIP)
         let generatedVectorStr = "";
-        
         if (uploadedImageUrl && window.CLIPVisionModelWithProjection) {
           try {
-            btn.innerText = "🧠 AI ভেক্টর তৈরি হচ্ছে... (অপেক্ষা করুন)"; 
-            
-            // মডেল লোড করা (যদি আগে থেকে লোড না থাকে)
+            if (btn) btn.innerText = "🧠 AI ভেক্টর তৈরি হচ্ছে..."; 
             if (!window.clipProcessor) {
               window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
               window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
             }
-            
             const image = await window.RawImage.fromURL(uploadedImageUrl);
             const image_inputs = await window.clipProcessor(image);
             const { image_embeds } = await window.clipVisionModel(image_inputs);
-            
-            const vectorArray = Array.from(image_embeds.data).slice(0, 256);
-            generatedVectorStr = JSON.stringify(vectorArray);
-            console.log("✅ Master Product Vector Generated Successfully");
-          } catch (error) { 
-            console.error("Vector Error:", error); 
-            alert("ছবির ভেক্টর তৈরি করতে সমস্যা হয়েছে, তবে প্রোডাক্ট সেভ হবে।");
-          }
+            generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
+          } catch (error) { console.error("Vector Error:", error); }
         }
 
-        // ৪. মাস্টার প্রোডাক্ট কালেকশনে সেভ করা
-        btn.innerText = "💾 ডেটাবেসে সেভ হচ্ছে...";
+        if (btn) btn.innerText = "💾 সেভ হচ্ছে...";
         await addDoc(collection(db, "master_products"), {
-          name: name, 
-          category: category, 
-          image: uploadedImageUrl || null, 
-          imageVector: generatedVectorStr, 
-          createdAt: serverTimestamp()
+          name, category, image: uploadedImageUrl || null, imageVector: generatedVectorStr, createdAt: serverTimestamp()
         });
-        
         alert("✅ সফলভাবে মাস্টার প্রোডাক্ট সেভ হয়েছে!");
         
     } else {
-        // 🚀 দোকানদার হলে শুধু রিকোয়েস্ট পাঠাবে (ভেক্টর ছাড়া)
-        btn.innerText = "📩 রিকোয়েস্ট পাঠানো হচ্ছে...";
+        if (btn) btn.innerText = "📩 রিকোয়েস্ট পাঠানো হচ্ছে...";
         await addDoc(collection(db, "product_requests"), {
-          name: name, 
-          category: category, 
-          image: uploadedImageUrl || null,
-          shopId: currentUser.uid,
-          shopName: (window.globalUserData && window.globalUserData.name) ? window.globalUserData.name : 'Shopkeeper',
-          status: 'pending',
-          createdAt: serverTimestamp()
+          name, category, image: uploadedImageUrl || null,
+          shopId: currentUser.uid, shopName: globalUserData.name || 'Shopkeeper', status: 'pending', createdAt: serverTimestamp()
         });
         alert("✅ আপনার সাজেশন অ্যাডমিনের কাছে পাঠানো হয়েছে!");
     }
     
-    // ৫. ফর্ম রিসেট ও মডাল বন্ধ করা
-    nameInput.value = '';
-    categoryInput.value = '';
+    // ফর্ম রিসেট
+    nameInput.value = ''; categoryInput.value = '';
     const imgPreview = document.getElementById('mp-image-preview');
-    if(imgPreview) {
-        imgPreview.style.display = 'none';
-        imgPreview.src = '';
-    }
-    window.uploadedImageUrl = null; // ইমেজ ভেরিয়েবল ক্লিয়ার
+    if(imgPreview) { imgPreview.style.display = 'none'; imgPreview.src = ''; }
+    window.uploadedImageUrl = null; 
     
     document.getElementById('dlv-master-product-modal').classList.remove('active');
 
   } catch (e) { 
-    console.error("Save Error:", e);
-    alert("সেভ করতে সমস্যা হয়েছে! এরর: " + e.message); 
+    console.error("Save Error:", e); alert("সেভ করতে সমস্যা হয়েছে: " + e.message); 
   } finally { 
-    btn.innerText = originalText; 
-    btn.disabled = false; 
+    if (btn) { btn.innerText = originalText; btn.disabled = false; }
   }
 };
  
@@ -8467,9 +8424,9 @@ window.openBulkEditor = function() {
     // মোড অনুযায়ী কলাম হেডার তৈরি
     renderBulkTableHeaders();
     
-    // টেবিল রিসেট
-    clearBulkTable();
-    
+        clearBulkTable();
+    // 🚀 এখানে আপনার প্রোডাক্ট লোড করার ফাংশনটি কল করুন
+    if(typeof loadAdminMasterProducts === 'function') loadAdminMasterProducts();
     // মডাল ওপেন করা
     const modal = document.getElementById('dlv-bulk-editor-modal');
     if (modal) {
@@ -8718,19 +8675,16 @@ window.saveBulkData = async function() {
 
     let price = 0, stock = 0;
     if (currentBulkRole === 'shopkeeper') {
-      const priceInput = tr.querySelector('.bulk-price');
-      const stockInput = tr.querySelector('.bulk-stock');
-      price = parseFloat(priceInput ? priceInput.value : 0) || 0;
-      stock = parseFloat(stockInput ? stockInput.value : 0) || 0;
+      price = parseFloat(tr.querySelector('.bulk-price')?.value) || 0;
+      stock = parseFloat(tr.querySelector('.bulk-stock')?.value) || 0;
       if (price <= 0 || stock <= 0) return alert(`⚠️ "${name || 'নামহীন'}" এর সঠিক দাম এবং স্টক দিন!`);
     }
 
     if (!name || !category) return alert(`⚠️ "${name || 'নামহীন'}" এর নাম এবং ক্যাটাগরি অবশ্যই দিতে হবে!`);
-
     dataToSave.push({ name, category, image: imgSrc, price, stock });
   }
 
-  // লোডিং ওভারলে তৈরি
+  // লোডিং ওভারলে
   const overlay = document.createElement('div');
   overlay.id = 'bulk-saving-overlay';
   overlay.style.cssText = "position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); z-index:99999; display:flex; flex-direction:column; justify-content:center; align-items:center; color:white;";
@@ -8740,14 +8694,12 @@ window.saveBulkData = async function() {
     <div style="width:80%; max-width:300px; background:#555; height:10px; border-radius:5px; overflow:hidden;">
       <div id="bulk-progress-bar" style="height:100%; background:var(--mp-success); width:0%; transition:0.3s;"></div>
     </div>
-    <p style="font-size:11px; margin-top:15px; color:#ccc;">AI ইমেজ ভেক্টর তৈরি হতে পারে, দয়া করে অপেক্ষা করুন...</p>
   `;
   document.body.appendChild(overlay);
 
   const progressTitle = document.getElementById('bulk-progress-title');
   const progressBar = document.getElementById('bulk-progress-bar');
 
-  // 🚀 AI মডেল লোড করা (একবারই)
   if (!window.clipProcessor && window.AutoProcessor) {
     progressTitle.innerText = "🧠 AI মডেল লোড হচ্ছে...";
     try {
@@ -8766,16 +8718,14 @@ window.saveBulkData = async function() {
     let finalImageUrl = item.image;
     let generatedVectorStr = "";
 
-    // ১. ছবি ImgBB-তে আপলোড (Base64 হলে)
+    // ১. ছবি ImgBB-তে আপলোড
     if (finalImageUrl && finalImageUrl.startsWith('data:image')) {
       try {
-        progressTitle.innerText = `ছবি আপলোড হচ্ছে: ${item.name}`;
         const formData = new FormData();
         formData.append("image", finalImageUrl.split(',')[1]);
         const imgRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
         const imgData = await imgRes.json();
-        if (imgData.success) { finalImageUrl = imgData.data.url; } 
-        else { finalImageUrl = null; }
+        if (imgData.success) { finalImageUrl = imgData.data.url; } else { finalImageUrl = null; }
       } catch(e) { finalImageUrl = null; }
     }
 
@@ -8786,11 +8736,7 @@ window.saveBulkData = async function() {
         const image = await window.RawImage.fromURL(finalImageUrl);
         const image_inputs = await window.clipProcessor(image);
         const { image_embeds } = await window.clipVisionModel(image_inputs);
-        
-        // ২৫৬ ডাইমেনশনাল ভেক্টর তৈরি
-        const vectorArray = Array.from(image_embeds.data).slice(0, 256);
-        generatedVectorStr = JSON.stringify(vectorArray);
-        console.log(`✅ Vector for ${item.name}:`, generatedVectorStr.substring(0, 50) + "...");
+        generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
       } catch (err) { console.warn("Vector Generation Failed:", err); }
     }
 
@@ -8809,10 +8755,6 @@ window.saveBulkData = async function() {
           image: finalImageUrl || null, imageVector: generatedVectorStr,
           price: item.price, stock: item.stock,
           baseWeight: 1, baseUnit: 'kg', packagingCharge: 0,
-          allowCustomWeight: true, minOrderWeight: 0, maxOrderWeight: 0,
-          minExtraCharge: 0, discountTiers: [], isBulkDiscountActive: false,
-          isStandalone: true, shopLat: globalUserData.lat || null, shopLng: globalUserData.lng || null,
-          isPremium: globalUserData.isPremium || false, isVerified: globalUserData.isVerified || false,
           createdAt: serverTimestamp()
         });
       }
@@ -8823,7 +8765,7 @@ window.saveBulkData = async function() {
   }
 
   setTimeout(() => {
-    document.body.removeChild(overlay);
+    if(document.body.contains(overlay)) document.body.removeChild(overlay);
     alert(`✅ সফলভাবে ${successCount} টি প্রোডাক্ট সেভ হয়েছে!`);
     document.getElementById('dlv-bulk-editor-modal').classList.remove('active');
     clearBulkTable();
