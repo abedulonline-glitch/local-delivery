@@ -1745,12 +1745,15 @@
   </div>
   <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
     <label style="font-size: 11px;">&nbsp;</label>
-    <select id="sp-base-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;">
-      <option value="kg">kg</option>
-      <option value="gm">gm</option>
-      <option value="pcs">pcs</option>
-      <option value="ltr">ltr</option>
-    </select>
+    <select id="sp-base-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;" onchange="handleUnitChange(this.value); checkCustomUnit(this);">
+  <option value="kg">kg</option>
+  <option value="gm">gm</option>
+  <option value="pcs">pcs</option>
+  <option value="ltr">ltr</option>
+  <option value="box">Box</option>
+  <option value="sqft">Sqft</option>
+  <option value="add_new" style="font-weight: bold; color: #1a73e8;">➕ নতুন ইউনিট</option>
+</select>
   </div>
 </div>
 
@@ -1765,12 +1768,15 @@
   </div>
   <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
     <label style="font-size: 11px;">&nbsp;</label>
-    <select id="sp-stock-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;">
-      <option value="kg">kg</option>
-      <option value="gm">gm</option>
-      <option value="pcs">pcs</option>
-      <option value="ltr">ltr</option>
-    </select>
+<select id="sp-stock-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;" onchange="checkCustomUnit(this)">
+  <option value="kg">kg</option>
+  <option value="gm">gm</option>
+  <option value="pcs">pcs</option>
+  <option value="ltr">ltr</option>
+  <option value="box">Box</option>
+  <option value="sqft">Sqft</option>
+  <option value="add_new" style="font-weight: bold; color: #1a73e8;">➕ নতুন ইউনিট</option>
+</select>
   </div>
 </div>
 
@@ -8379,6 +8385,36 @@ async function assignClosestDeliveryBoy(orderId, order) {
     }
   };
 
+  // 🚀 নতুন: কাস্টম ইউনিট যোগ করার ফাংশন
+  window.checkCustomUnit = function(selectEl) {
+    if (selectEl.value === 'add_new') {
+        let newUnit = prompt("নতুন ইউনিটের নাম লিখুন (যেমন: box, bundle, sqft):");
+        
+        if (newUnit && newUnit.trim() !== "") {
+            newUnit = newUnit.trim().toLowerCase();
+            
+            // চেক করা: এই নামে আগে থেকেই কোনো অপশন আছে কি না
+            let exists = Array.from(selectEl.options).some(opt => opt.value === newUnit);
+            
+            if (!exists) {
+                // "add_new" অপশনের ঠিক আগে নতুন ইউনিটটি বসানো
+                const newOption = new Option(newUnit, newUnit, true, true);
+                selectEl.insertBefore(newOption, selectEl.lastElementChild);
+                alert(`✅ "${newUnit}" ইউনিটটি সফলভাবে যোগ করা হয়েছে!`);
+            }
+            
+            // নতুন ইউনিটটি অটোমেটিক সিলেক্ট হয়ে যাবে
+            selectEl.value = newUnit;
+            if (typeof handleUnitChange === 'function') {
+                handleUnitChange(newUnit); // আপনার আগের ওজন চেঞ্জ লজিক
+            }
+        } else {
+            // ইউজার ক্যানসেল করলে ডিফল্ট ভ্যালুতে ফিরে যাবে
+            selectEl.value = 'pcs'; 
+        }
+    }
+  }; 
+  
   // 🚀 ১. ডিসকাউন্ট সেকশন শো/হাইড করা (রেট দিন ফর্মে)
   window.toggleDiscountSection = function(isChecked) {
     const section = document.getElementById('sp-discount-section');
