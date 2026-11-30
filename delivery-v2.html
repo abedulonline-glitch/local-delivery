@@ -1740,7 +1740,7 @@
     <input type="number" id="sp-price" class="dlv-input" placeholder="0" style="padding: 8px;" required>
   </div>
   <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
-    <label style="font-size: 11px; white-space: nowrap;">ডিফল্ট ওজন *</label>
+    <label style="font-size: 11px; white-space: nowrap;">ওজন *</label>
     <input type="number" id="sp-base-weight" class="dlv-input" placeholder="0" style="padding: 8px;" required>
   </div>
   <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
@@ -8366,25 +8366,34 @@ async function assignClosestDeliveryBoy(orderId, order) {
   }
     
     // 🚀 এই ফাংশনটি আপনার কোডে আগে থেকেই আছে, শুধু নিচের লাইনগুলো ঠিক করে নিন
+   // 🚀 নতুন: ইউনিট পরিবর্তন হলে ওজন ফিল্ড কাস্টমাইজ করা
   window.handleUnitChange = function(unit) {
     const weightContainer = document.getElementById('sp-weight-container');
     const weightInput = document.getElementById('sp-base-weight');
     
-    if (unit === 'pcs' || unit === 'box' || unit === 'drsjon') {
-      if(weightContainer) weightContainer.style.opacity = '0.3'; 
-      if(weightInput) {
-        weightInput.value = 1; 
-        weightInput.disabled = true; 
-      }
-    } else {
-      if(weightContainer) weightContainer.style.opacity = '1';
-      if(weightInput) {
+    // 🚀 ১. ওজন ইনপুট ফিল্ড সবসময় এনাবল থাকবে (যাতে ইউজার নিজের ওজন লিখতে পারে)
+    if (weightInput) {
         weightInput.disabled = false;
-        if (weightInput.value === '1') weightInput.value = ''; // pcs থেকে kg এ ফিরলে ঘর খালি হবে
-      }
+        weightInput.style.backgroundColor = '#fff';
+    }
+    if (weightContainer) {
+        weightContainer.style.opacity = '1';
+    }
+
+    // 🚀 ২. যদি ইউনিট box বা pcs হয়, তবে আগের ১ বা ০ ভ্যালু মুছে খালি করে দেওয়া
+    if (unit === 'pcs' || unit === 'box' || unit === 'sqft') {
+        if (weightInput && (weightInput.value === '1' || weightInput.value === '0')) {
+            weightInput.value = ''; // খালি করা হলো
+            weightInput.placeholder = `১ ${unit} এর ওজন`;
+        }
+    } else {
+        // kg বা ltr হলে আগের ভ্যালু মুছে ফেলা (ঐচ্ছিক)
+        if (weightInput && weightInput.value === '1') {
+            weightInput.value = '';
+        }
+        if (weightInput) weightInput.placeholder = '0';
     }
   };
-
   // 🚀 নতুন: কাস্টম ইউনিট যোগ করার ফাংশন
   window.checkCustomUnit = function(selectEl) {
     if (selectEl.value === 'add_new') {
