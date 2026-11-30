@@ -1778,10 +1778,8 @@
       <!-- 🚀 স্টক ইউনিট (অটো-সিঙ্ক) -->
       <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
         <label style="font-size: 11px;">&nbsp;</label>
-        <!-- ইউজার এটি এডিট করতে পারবে না, শুধু দেখতে পাবে -->
-        <input type="text" id="sp-stock-unit-display" class="dlv-input" value="kg" readonly style="padding: 8px 2px; font-size: 12px; text-align: center; background-color: #f0f2f5; cursor: not-allowed;">
-        <!-- ব্যাকএন্ডে সেভ করার জন্য হিডেন ইনপুট -->
-        <input type="hidden" id="sp-stock-unit" value="kg">
+        <input type="text" id="sp-stock-unit-display" class="dlv-input" value="pcs" readonly style="padding: 8px 2px; font-size: 12px; text-align: center; background-color: #f0f2f5; cursor: not-allowed;">
+        <input type="hidden" id="sp-stock-unit" value="pcs">
       </div>
     </div>
 
@@ -4639,7 +4637,10 @@ window.editShopProduct = function(myData, masterId) {
   document.getElementById('sp-stock-unit').value = myData.stockUnit || 'kg';
   document.getElementById('sp-grade').value = myData.grade || 'A';
 
-     // 🚀 আগের ট্যাগ চেক করা
+       // 🚀 এই লাইনটি যোগ করুন (এডিট করার সময় ইউনিট সিঙ্ক করবে)
+    const currentUnit = document.getElementById('sp-base-unit').value;
+    handleUnitChange(currentUnit); 
+  // 🚀 আগের ট্যাগ চেক করা
     document.querySelectorAll('.offer-tag').forEach(cb => cb.checked = false);
     if (myData.tags && myData.tags.length > 0) {
       document.querySelectorAll('.offer-tag').forEach(cb => {
@@ -5133,7 +5134,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById('sp-title').innerText = `${productData.name} - রেট দিন`;
     document.getElementById('sp-price').value = '';
     document.getElementById('sp-stock').value = '';
-    
+
+      // 🚀 এই লাইনটি যোগ করুন (ফর্ম ওপেন হওয়ার সময় ডিফল্ট ইউনিট সিঙ্ক করবে)
+    const defaultUnit = document.getElementById('sp-base-unit').value;
+    handleUnitChange(defaultUnit);
     document.getElementById('dlv-catalog-modal').classList.remove('active');
     document.getElementById('dlv-set-price-modal').classList.add('active');
   };
@@ -8370,7 +8374,6 @@ async function assignClosestDeliveryBoy(orderId, order) {
     }
   }
     
-    // 🚀 এই ফাংশনটি আপনার কোডে আগে থেকেই আছে, শুধু নিচের লাইনগুলো ঠিক করে নিন
   // 🚀 নতুন: ইউনিট পরিবর্তন হলে ওজন ও স্টক ইউনিট অটো-সিঙ্ক
   window.handleUnitChange = function(unit) {
     const weightContainer = document.getElementById('sp-weight-container');
@@ -8378,7 +8381,6 @@ async function assignClosestDeliveryBoy(orderId, order) {
     const stockUnitDisplay = document.getElementById('sp-stock-unit-display');
     const stockUnitHidden = document.getElementById('sp-stock-unit');
     
-    // ১. ওজন ফিল্ড এনাবল রাখা
     if (weightInput) {
         weightInput.disabled = false;
         weightInput.style.backgroundColor = '#fff';
@@ -8387,16 +8389,15 @@ async function assignClosestDeliveryBoy(orderId, order) {
         weightContainer.style.opacity = '1';
     }
 
-    // ২. বেস ইউনিট সিলেক্ট করলে স্টক ইউনিটেও সেটি বসানো
+    // 🚀 স্টক ইউনিটে সিলেক্ট করা ইউনিটটি বসানো
     if (stockUnitDisplay && stockUnitHidden) {
         stockUnitDisplay.value = unit;
-        stockUnitHidden.value = unit; // ব্যাকএন্ডে সেভ হওয়ার জন্য ভ্যালু আপডেট
+        stockUnitHidden.value = unit; 
     }
 
-    // ৩. বক্স বা পিস হলে ওজনের ঘর খালি করা
     if (unit === 'pcs' || unit === 'box' || unit === 'sqft') {
         if (weightInput && (weightInput.value === '1' || weightInput.value === '0')) {
-            weightInput.value = ''; // খালি করা হলো
+            weightInput.value = ''; 
             weightInput.placeholder = `১ ${unit} এর ওজন`;
         }
     } else {
