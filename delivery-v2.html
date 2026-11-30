@@ -1734,53 +1734,58 @@
     <h3 style="margin-bottom: 15px; color: var(--mp-primary);" id="sp-title">রেট ও স্টক দিন</h3>
     
     <!-- ১. বেসিক ইনফো (Base Rate) -->
-<div style="display:flex; gap:10px; margin-bottom: 15px;">
-  <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
-    <label style="font-size: 11px; white-space: nowrap;">ডিফল্ট দাম (₹) *</label>
-    <input type="number" id="sp-price" class="dlv-input" placeholder="0" style="padding: 8px;" required>
-  </div>
-  <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
-    <label style="font-size: 11px; white-space: nowrap;">ওজন *</label>
-    <input type="number" id="sp-base-weight" class="dlv-input" placeholder="0" style="padding: 8px;" required>
-  </div>
-  <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
-    <label style="font-size: 11px;">&nbsp;</label>
-    <select id="sp-base-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;" onchange="handleUnitChange(this.value); checkCustomUnit(this);">
-  <option value="kg">kg</option>
-  <option value="gm">gm</option>
-  <option value="pcs">pcs</option>
-  <option value="ltr">ltr</option>
-  <option value="box">Box</option>
-  <option value="sqft">Sqft</option>
-  <option value="add_new" style="font-weight: bold; color: #1a73e8;">➕ নতুন ইউনিট</option>
-</select>
-  </div>
-</div>
+    <!-- ১. ডিফল্ট দাম, ইউনিট এবং ওজন -->
+    <div style="display:flex; gap:10px; margin-bottom: 15px;">
+      <!-- ডিফল্ট দাম (40%) -->
+      <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
+        <label style="font-size: 11px; white-space: nowrap;">ডিফল্ট দাম (₹) *</label>
+        <input type="number" id="sp-price" class="dlv-input" placeholder="0" style="padding: 8px;">
+      </div>
+      
+      <!-- ইউনিট (20%) - 🚀 নতুন যোগ করা হলো -->
+      <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
+        <label style="font-size: 11px;">ইউনিট *</label>
+        <select id="sp-base-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;" onchange="handleUnitChange(this.value); checkCustomUnit(this);">
+          <option value="kg">kg</option>
+          <option value="gm">gm</option>
+          <option value="pcs">pcs</option>
+          <option value="ltr">ltr</option>
+          <option value="box">Box</option>
+          <option value="sqft">Sqft</option>
+          <option value="add_new" style="font-weight: bold; color: #1a73e8;">➕ নতুন ইউনিট</option>
+        </select>
+      </div>
 
-<div style="display:flex; gap:10px; margin-bottom: 15px;">
-  <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
-    <label style="font-size: 11px; white-space: nowrap;">প্যাকিং চার্জ (₹)</label>
-    <input type="number" id="sp-packaging-charge" class="dlv-input" placeholder="0" style="padding: 8px;">
-  </div>
-  <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
-    <label style="font-size: 11px; white-space: nowrap;">স্টক *</label>
-    <input type="number" id="sp-stock" class="dlv-input" placeholder="0" style="padding: 8px;">
-  </div>
-  <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
-    <label style="font-size: 11px;">&nbsp;</label>
-<select id="sp-stock-unit" class="dlv-input" style="padding: 8px 2px; font-size: 12px; text-align: center;" onchange="checkCustomUnit(this)">
-  <option value="kg">kg</option>
-  <option value="gm">gm</option>
-  <option value="pcs">pcs</option>
-  <option value="ltr">ltr</option>
-  <option value="box">Box</option>
-  <option value="sqft">Sqft</option>
-  <option value="add_new" style="font-weight: bold; color: #1a73e8;">➕ নতুন ইউনিট</option>
-</select>
-  </div>
-</div>
+      <!-- ওজন (40%) -->
+      <div class="dlv-form-group" id="sp-weight-container" style="flex: 0 0 40%; margin-bottom: 0;">
+        <label style="font-size: 11px; white-space: nowrap;">ওজন *</label>
+        <input type="number" id="sp-base-weight" class="dlv-input" placeholder="0" style="padding: 8px;">
+      </div>
+    </div>
 
-<div class="dlv-form-group">
+    <!-- ২. প্যাকিং চার্জ এবং স্টক -->
+    <div style="display:flex; gap:10px; margin-bottom: 15px;">
+      <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
+        <label style="font-size: 11px; white-space: nowrap;">প্যাকিং চার্জ (₹)</label>
+        <input type="number" id="sp-packaging-charge" class="dlv-input" placeholder="0" style="padding: 8px;">
+      </div>
+      
+      <div class="dlv-form-group" style="flex: 0 0 40%; margin-bottom: 0;">
+        <label style="font-size: 11px; white-space: nowrap;">স্টক *</label>
+        <input type="number" id="sp-stock" class="dlv-input" placeholder="0" style="padding: 8px;">
+      </div>
+      
+      <!-- 🚀 স্টক ইউনিট (অটো-সিঙ্ক) -->
+      <div class="dlv-form-group" style="flex: 0 0 20%; margin-bottom: 0;">
+        <label style="font-size: 11px;">&nbsp;</label>
+        <!-- ইউজার এটি এডিট করতে পারবে না, শুধু দেখতে পাবে -->
+        <input type="text" id="sp-stock-unit-display" class="dlv-input" value="kg" readonly style="padding: 8px 2px; font-size: 12px; text-align: center; background-color: #f0f2f5; cursor: not-allowed;">
+        <!-- ব্যাকএন্ডে সেভ করার জন্য হিডেন ইনপুট -->
+        <input type="hidden" id="sp-stock-unit" value="kg">
+      </div>
+    </div>
+
+    <div class="dlv-form-group">
   <label>গ্রেড (Grade) *</label>
   <select id="sp-grade" class="dlv-input">
     <option value="A" selected>Grade A</option>
