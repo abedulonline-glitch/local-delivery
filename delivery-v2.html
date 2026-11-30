@@ -6441,12 +6441,15 @@ window.updateMasterProduct = async function() {
   if (!name || !category) return alert("প্রোডাক্টের নাম এবং ক্যাটাগরি অবশ্যই দিতে হবে!");
 
   const btn = document.getElementById('btn-save-mp');
+  const originalText = btn.innerText;
   btn.innerText = "⏳ সেভ হচ্ছে..."; 
   btn.disabled = true;
 
   try {
-    if (userRole === 'admin') {
-        // 🚀 ভেক্টর জেনারেশন (CLIP)
+    const isAdmin = (window.currentUserRole === 'admin');
+
+    if (isAdmin) {
+        // 🚀 অ্যাডমিনের জন্য ভেক্টর জেনারেশন (CLIP)
         let generatedVectorStr = "";
         if (uploadedImageUrl && window.CLIPVisionModelWithProjection) {
           try {
@@ -6467,30 +6470,42 @@ window.updateMasterProduct = async function() {
         }
 
         await addDoc(collection(db, "master_products"), {
-          name: name, category: category, image: uploadedImageUrl || null, imageVector: generatedVectorStr, createdAt: serverTimestamp()
+          name: name, 
+          category: category, 
+          image: uploadedImageUrl || null, 
+          imageVector: generatedVectorStr, 
+          createdAt: serverTimestamp()
         });
-        alert("সফলভাবে মাস্টার প্রোডাক্ট সেভ হয়েছে!");
+        alert("✅ সফলভাবে মাস্টার প্রোডাক্ট সেভ হয়েছে!");
         
     } else {
-        // 🚀 দোকানদার হলে শুধু রিকোয়েস্ট (ভেক্টর ছাড়া)
+        // 🚀 দোকানদার হলে শুধু রিকোয়েস্ট পাঠাবে (ভেক্টর ছাড়া)
         await addDoc(collection(db, "product_requests"), {
           name: name, 
           category: category, 
           image: uploadedImageUrl || null,
           shopId: currentUser.uid,
-          shopName: globalUserData.name,
+          shopName: globalUserData.name || 'Shopkeeper',
           status: 'pending',
           createdAt: serverTimestamp()
         });
-        alert("✅ আপনার সাজেশন অ্যাডমিনের কাছে পাঠানো হয়েছে!");
+        alert("✅ আপনার সাজেশন অ্যাডমিনের কাছে পাঠানো হয়েছে!");
     }
     
-    closeMasterProductModal(); 
+    // ফর্ম রিসেট
+    document.getElementById('mp-name').value = '';
+    document.getElementById('mp-category').value = '';
+    const imgPreview = document.getElementById('mp-image-preview');
+    if(imgPreview) imgPreview.style.display = 'none';
+    uploadedImageUrl = null;
+    
+    document.getElementById('dlv-master-product-modal').classList.remove('active');
+
   } catch (e) { 
     console.error("Save Error:", e);
-    alert("সেভ করতে সমস্যা হয়েছে! এরর: " + e.message); 
+    alert("সেভ করতে সমস্যা হয়েছে! এরর: " + e.message); 
   } finally { 
-    btn.innerText = "💾 সেভ করুন"; 
+    btn.innerText = originalText; 
     btn.disabled = false; 
   }
 };
@@ -9416,6 +9431,66 @@ window.confirmOfflineMode = async function() {
         console.error(e);
         alert("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে!");
     }
+};
+
+window.approveProductRequest = async function(requestId, name, category, imageUrl) {
+    const confirmApprove = confirm(`আপনি কি "${name}" প্রোডাক্টটি অ্যাপ্রুভ করতে চান?`);
+    if (!confirmApprove) return;
+
+    try {
+        let generatedVectorStr = "";
+        
+        // 🚀 ১. অ্যাডমিন অ্যাপ্রুভ করলে তখনই AI ভেক্টর জেনারেট হবে
+        if (imageUrl && window.CLIPVisionModelWithProjection) {
+            try {
+                alert("🧠 অ্যাডমিন অ্যাপ্রুভ করেছেন! AI ভেক্টর তৈরি হচ্ছে...");
+                if (!window.clipProcessor) {
+                    window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
+                    window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
+                }
+                const image = await window.RawImage.fromURL(imageUrl);
+                const image_inputs = await window.clipProcessor(image);
+                const { image_embeds } = await window.clipVisionModel(image_inputs);
+                const vectorArray = Array.from(image_embeds.data).slice(0, 256);
+                generatedVectorStr = JSON.stringify(vectorArray);
+                console.log("✅ Vector Generated on Approval");
+            } catch (error) { 
+                console.error("Vector Error on Approval:", error); 
+            }
+        }
+
+        // 🚀 ২. মাস্টার প্রোডাক্ট কালেকশনে সেভ করা
+        await addDoc(collection(db, "master_products"), {
+            name: name, 
+            category: category, 
+            image: imageUrl || null, 
+            imageVector: generatedVectorStr, 
+            createdAt: serverTimestamp(),
+            addedBy: currentUser.uid
+        });
+
+        // 🚀 ৩. রিকোয়েস্টটি ডিলিট বা স্ট্যাটাস আপডেট করা
+        await updateDoc(doc(db, "product_requests", requestId), {
+            status: 'approved'
+        });
+        
+        // চাইলে এখানে deleteDoc(doc(db, "product_requests", requestId)) করেও মুছে ফেলা যেতে পারে।
+        alert("✅ প্রোডাক্ট অ্যাপ্রুভ হয়েছে এবং মাস্টার লিস্টে যুক্ত হয়েছে!");
+
+    } catch (e) {
+        console.error("Approval Error:", e);
+        alert("অ্যাপ্রুভ করতে সমস্যা হয়েছে: " + e.message);
+    }
+};
+
+// 🚀 বাতিল করার ফাংশনটি যদি আগে না থাকে
+window.rejectProductRequest = async function(requestId) {
+    if(!confirm("আপনি কি এই রিকোয়েস্টটি বাতিল করতে চান?")) return;
+    try {
+        await updateDoc(doc(db, "product_requests", requestId), { status: 'rejected' });
+        // অথবা সম্পূর্ণ মুছে ফেলতে: await deleteDoc(doc(db, "product_requests", requestId));
+        alert("রিকোয়েস্ট বাতিল করা হয়েছে।");
+    } catch(e) { alert("বাতিল করতে সমস্যা হয়েছে!"); }
 };
 
 </script>
