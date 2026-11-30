@@ -1880,6 +1880,30 @@
       <select id="mp-category" class="dlv-input" onchange="checkCustomOption(this)"></select>
     </div>
 
+  <!-- অ্যাডমিনের মাস্টার প্রোডাক্ট ড্রপডাউন -->
+<div class="dlv-form-group">
+  <label>ক্যাটাগরি *</label>
+  <div style="display: flex; gap: 8px;">
+    <select id="mp-category" class="dlv-input" style="flex: 1;">
+      <!-- Options will load here -->
+    </select>
+    <!-- 🚀 নতুন ক্যাটাগরি অ্যাড করার বাটন -->
+    <button type="button" class="mp-btn mp-btn-success" style="width: auto; margin: 0; padding: 0 15px; background: #0f9d58; color: white; font-size: 18px; font-weight: bold;" onclick="quickAddCategory()">+</button>
+  </div>
+</div>
+
+<!-- দোকানদারের কাস্টম প্রোডাক্ট ড্রপডাউন (যদি থাকে) -->
+<div class="dlv-form-group">
+  <label>ক্যাটাগরি *</label>
+  <div style="display: flex; gap: 8px;">
+    <select id="cp-category" class="dlv-input" style="flex: 1;">
+      <!-- Options will load here -->
+    </select>
+    <!-- 🚀 নতুন ক্যাটাগরি অ্যাড করার বাটন -->
+    <button type="button" class="mp-btn mp-btn-success" style="width: auto; margin: 0; padding: 0 15px; background: #0f9d58; color: white; font-size: 18px; font-weight: bold;" onclick="quickAddCategory()">+</button>
+  </div>
+</div>
+    
     <div class="dlv-form-group">
       <label>প্রোডাক্টের ছবি (AI সার্চের জন্য জরুরি)</label>
       <div style="display: flex; gap: 10px; margin-bottom: 10px;">
@@ -9359,6 +9383,42 @@ window.confirmOfflineMode = async function() {
     } catch(e) {
         console.error(e);
         alert("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে!");
+    }
+};
+
+window.quickAddCategory = async function() {
+    // ১. প্রম্পট বক্স দিয়ে ক্যাটাগরির নাম নেওয়া
+    const newCategory = prompt("নতুন ক্যাটাগরির নাম লিখুন:");
+    
+    // যদি ইউজার ক্যান্সেল করে বা খালি সাবমিট করে
+    if (!newCategory || newCategory.trim() === '') return;
+
+    const catName = newCategory.trim();
+
+    try {
+        // ২. চেক করা এই নামে আগে থেকেই কোনো ক্যাটাগরি আছে কি না
+        const q = query(collection(db, "categories"), where("name", "==", catName));
+        const snap = await getDocs(q);
+
+        if (!snap.empty) {
+            alert("❌ এই নামে ক্যাটাগরি আগে থেকেই আছে!");
+            return;
+        }
+
+        // ৩. ফায়ারবেসে নতুন ক্যাটাগরি সেভ করা
+        await addDoc(collection(db, "categories"), {
+            name: catName,
+            createdAt: serverTimestamp(),
+            addedBy: currentUser.uid // কে অ্যাড করেছে তার আইডি
+        });
+
+        alert(`✅ "${catName}" ক্যাটাগরি সফলভাবে যুক্ত হয়েছে!`);
+        
+        // 🚀 নোট: loadCategoriesForDropdowns()-এ onSnapshot থাকায় ড্রপডাউনটি অটোমেটিক আপডেট হয়ে যাবে।
+
+    } catch (e) {
+        console.error("Error adding category:", e);
+        alert("ক্যাটাগরি যুক্ত করতে সমস্যা হয়েছে: " + e.message);
     }
 };
 
