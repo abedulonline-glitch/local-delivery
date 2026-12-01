@@ -7329,75 +7329,75 @@ window.saveCroppedImageForSearch = async function() {
     if(statusEl) { statusEl.style.display = 'block'; statusEl.innerText = "🧠 AI সার্চ করছে..."; }
 
     try {
+        // ১. AI মডেল লোড করা
         if (!window.clipProcessor) {
             window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
             window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
         }
         
-        // 🚀 ১. সার্চ করা ছবির ৫১২ ডাইমেনশন ভেক্টর এবং pHash বের করা
+        // ২. সার্চ করা ছবির ভেক্টর ও হ্যাশ বের করা
         const image = await window.RawImage.fromURL(searchImageUrl);
         const image_inputs = await window.clipProcessor(image);
         const { image_embeds } = await window.clipVisionModel(image_inputs);
         const searchVector = Array.from(image_embeds.data);
         const searchPHash = await generatePerceptualHash(searchImageUrl);
         
-        // 🚀 ২. ডেটাবেস থেকে সব প্রোডাক্ট এনে তুলনা করা
-        const snap = await getDocs(collection(db, "products"));
-        let matchedProducts = [];
+        // ৩. মাস্টার প্রোডাক্ট থেকে ম্যাচ করা (🥷 নিনজা স্টেপ ১)
+        const masterSnap = await getDocs(collection(db, "master_products"));
+        let matchedMasterIds = [];
         
-        snap.forEach(doc => {
+        masterSnap.forEach(doc => {
             const prod = doc.data();
             let isMatch = false;
-            let matchScore = 0;
             
-            // 🎯 প্রথমে pHash চেক (১০০% এক্সাক্ট ম্যাচের জন্য)
-            if (prod.pHash && searchPHash) {
+            // pHash চেক (এক্সাক্ট ম্যাচ)
+            if (prod.pHash && prod.pHash.length === 64 && searchPHash) {
                 let diff = 0;
                 for(let i=0; i<64; i++) { if(prod.pHash[i] !== searchPHash[i]) diff++; }
-                if (diff <= 8) { // ৮ বিতের কম পার্থক্য মানে ছবি প্রায় একই
-                    isMatch = true;
-                    matchScore = 100;
-                }
+                if (diff <= 10) isMatch = true; // ১০ বিতের কম পার্থক্য মানেই ম্যাচ
             }
             
-            // 🎯 যদি pHash এ না ধরা পড়ে, তবে CLIP Vector চেক
+            // CLIP Vector চেক (সিম্যান্টিক ম্যাচ)
             if (!isMatch && prod.imageVector) {
                 const prodVector = JSON.parse(prod.imageVector);
                 if (prodVector.length === searchVector.length) {
                     let dotProduct = 0, mag1 = 0, mag2 = 0;
-                    for(let i=0; i<512; i++) {
+                    for(let i=0; i<searchVector.length; i++) {
                         dotProduct += searchVector[i] * prodVector[i];
                         mag1 += searchVector[i] ** 2;
                         mag2 += prodVector[i] ** 2;
                     }
                     const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
-                    // থ্রেশহোল্ড বাড়িয়ে ০.৮৫ করা হলো
-                    if (similarity > 0.85) {
-                        isMatch = true;
-                        matchScore = similarity * 100;
-                    }
+                    if (similarity > 0.8) isMatch = true; // থ্রেশহোল্ড ০.৮
                 }
             }
             
-            if (isMatch) matchedProducts.push({ ...prod, matchScore });
+            // যদি ম্যাচ করে, তবে মাস্টারের আইডি সেভ করি
+            if (isMatch) matchedMasterIds.push(doc.id);
         });
         
-        // 🚀 ৩. স্কোর অনুযায়ী সাজানো (সবচেয়ে কাছাকাছি উপরে)
-        matchedProducts.sort((a, b) => b.matchScore - a.matchScore);
+        // ৪. দোকানদারদের প্রোডাক্ট খোঁজা (🥷 নিনজা স্টেপ ২ - ব্রিজিং)
+        if (matchedMasterIds.length === 0) {
+            if (typeof renderFilteredProducts === 'function') renderFilteredProducts([]);
+            if(statusEl) statusEl.innerText = "❌ কোনো ম্যাচ পাওয়া যায়নি।";
+            setTimeout(() => { if(statusEl) statusEl.style.display = 'none'; }, 2000);
+            return;
+        }
+
+        const productsSnap = await getDocs(collection(db, "products"));
+        let matchedProducts = [];
         
-        // ৪. UI তে দেখানো (আপনার আগের ফাংশনটি)
+        productsSnap.forEach(doc => {
+            const p = doc.data();
+            // যদি দোকানদারের প্রোডাক্টের masterProductId ম্যাচ করা আইডির মধ্যে থাকে
+            if (matchedMasterIds.includes(p.masterProductId)) {
+                matchedProducts.push({ id: doc.id, ...p });
+            }
+        });
+        
+        // ৫. ম্যাপে দেখানো
         if (typeof renderFilteredProducts === 'function') {
             renderFilteredProducts(matchedProducts);
-        } else {
-            // আপনার প্রোডাক্ট গ্রিড রেন্ডার করার ফাংশন এখানে কল করুন
-            const grid = document.getElementById('cst-product-grid');
-            if (grid) {
-                if (matchedProducts.length === 0) {
-                    grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #999;">কোনো মিল পাওয়া যায়নি।</div>';
-                } else {
-                    // আপনার কার্ড রেন্ডার লজিক এখানে বসান
-                }
-            }
         }
 
     } catch (e) {
