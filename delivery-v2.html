@@ -7317,10 +7317,12 @@ window.handleSearchImage = function(event) {
 
 window.saveCroppedImageForSearch = async function() {
     if (!cropperInstance) return;
+    
+    // ১. ক্রপ করা ছবি থেকে Base64 তৈরি
     const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 400, maxHeight: 400 });
     const searchImageUrl = canvas.toDataURL('image/jpeg', 0.8);
     
-    // UI তে ছবি দেখানো এবং লোডিং মেসেজ
+    // UI তে ছবি দেখানো
     document.getElementById('search-image-preview').src = searchImageUrl;
     document.getElementById('search-image-preview-container').style.display = 'block';
     closeCropModal();
@@ -7329,37 +7331,45 @@ window.saveCroppedImageForSearch = async function() {
     if(statusEl) { statusEl.style.display = 'block'; statusEl.innerText = "🧠 AI সার্চ করছে..."; }
 
     try {
-        // ১. AI মডেল লোড করা
+        // ২. AI মডেল লোড করা (যদি আগে থেকে লোড না থাকে)
         if (!window.clipProcessor) {
             window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
             window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
         }
         
-        // ২. সার্চ করা ছবির ভেক্টর ও হ্যাশ বের করা
+        // ৩. সার্চ করা ছবির CLIP Vector এবং pHash বের করা
         const image = await window.RawImage.fromURL(searchImageUrl);
         const image_inputs = await window.clipProcessor(image);
         const { image_embeds } = await window.clipVisionModel(image_inputs);
         const searchVector = Array.from(image_embeds.data);
         const searchPHash = await generatePerceptualHash(searchImageUrl);
         
-        // ৩. মাস্টার প্রোডাক্ট থেকে ম্যাচ করা (🥷 নিনজা স্টেপ ১)
+        // 🚀 ৪. সরাসরি master_products থেকে ডেটা আনা
         const masterSnap = await getDocs(collection(db, "master_products"));
         let matchedMasterIds = [];
         
         masterSnap.forEach(doc => {
-            const prod = doc.data();
+            const masterProd = doc.data();
             let isMatch = false;
             
-            // pHash চেক (এক্সাক্ট ম্যাচ)
-            if (prod.pHash && prod.pHash.length === 64 && searchPHash) {
+            // (ক) pHash চেক (এক্সাক্ট ইমেজ ম্যাচের জন্য)
+            if (masterProd.pHash && masterProd.pHash.length === 64 && searchPHash) {
                 let diff = 0;
-                for(let i=0; i<64; i++) { if(prod.pHash[i] !== searchPHash[i]) diff++; }
-                if (diff <= 10) isMatch = true; // ১০ বিতের কম পার্থক্য মানেই ম্যাচ
+                for(let i=0; i<64; i++) { 
+                    if(masterProd.pHash[i] !== searchPHash[i]) diff++; 
+                }
+                // ১০ বিতের কম পার্থক্য মানেই ছবি প্রায় একই
+                if (diff <= 10) {
+                    isMatch = true;
+                    console.log(`🎯 Exact pHash Match: ${masterProd.name}`);
+                }
             }
             
-            // CLIP Vector চেক (সিম্যান্টিক ম্যাচ)
-            if (!isMatch && prod.imageVector) {
-                const prodVector = JSON.parse(prod.imageVector);
+            // (খ) CLIP Vector চেক (সিম্যান্টিক ম্যাচের জন্য)
+            if (!isMatch && masterProd.imageVector) {
+                const prodVector = JSON.parse(masterProd.imageVector);
+                
+                // যদি ভেক্টরের সাইজ মিলে যায় (৫১২ ডাইমেনশন)
                 if (prodVector.length === searchVector.length) {
                     let dotProduct = 0, mag1 = 0, mag2 = 0;
                     for(let i=0; i<searchVector.length; i++) {
@@ -7368,15 +7378,22 @@ window.saveCroppedImageForSearch = async function() {
                         mag2 += prodVector[i] ** 2;
                     }
                     const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
-                    if (similarity > 0.8) isMatch = true; // থ্রেশহোল্ড ০.৮
+                    
+                    // থ্রেশহোল্ড ০.৮৫ (আগে ০.৮ ছিল, একটু বাড়ানো হলো যাতে ভুল ম্যাচ না আসে)
+                    if (similarity > 0.85) {
+                        isMatch = true;
+                        console.log(`🧠 CLIP Match: ${masterProd.name} (Score: ${similarity.toFixed(2)})`);
+                    }
                 }
             }
             
-            // যদি ম্যাচ করে, তবে মাস্টারের আইডি সেভ করি
-            if (isMatch) matchedMasterIds.push(doc.id);
+            // যদি মাস্টার প্রোডাক্ট ম্যাচ করে, তবে তার আইডি সেভ করি
+            if (isMatch) {
+                matchedMasterIds.push(doc.id);
+            }
         });
         
-        // ৪. দোকানদারদের প্রোডাক্ট খোঁজা (🥷 নিনজা স্টেপ ২ - ব্রিজিং)
+        // ৫. যদি কোনো মাস্টার প্রোডাক্ট না পাওয়া যায়
         if (matchedMasterIds.length === 0) {
             if (typeof renderFilteredProducts === 'function') renderFilteredProducts([]);
             if(statusEl) statusEl.innerText = "❌ কোনো ম্যাচ পাওয়া যায়নি।";
@@ -7384,20 +7401,24 @@ window.saveCroppedImageForSearch = async function() {
             return;
         }
 
+        // 🚀 ৬. ব্রিজিং: ম্যাচ করা masterProductId দিয়ে products কালেকশন থেকে দোকানদারের প্রোডাক্ট আনা
         const productsSnap = await getDocs(collection(db, "products"));
         let matchedProducts = [];
         
         productsSnap.forEach(doc => {
             const p = doc.data();
-            // যদি দোকানদারের প্রোডাক্টের masterProductId ম্যাচ করা আইডির মধ্যে থাকে
+            // যদি দোকানদারের প্রোডাক্টের masterProductId ম্যাচ করা আইডিগুলোর মধ্যে থাকে
             if (matchedMasterIds.includes(p.masterProductId)) {
                 matchedProducts.push({ id: doc.id, ...p });
             }
         });
         
-        // ৫. ম্যাপে দেখানো
+        // ৭. রেন্ডারিং (আপনার UI-তে দেখানো)
         if (typeof renderFilteredProducts === 'function') {
             renderFilteredProducts(matchedProducts);
+        } else if (typeof renderCustomerProducts === 'function') {
+            // যদি আপনার রেন্ডার ফাংশনের নাম ভিন্ন হয়, তবে সেটি এখানে কল করুন
+            renderCustomerProducts(matchedProducts);
         }
 
     } catch (e) {
