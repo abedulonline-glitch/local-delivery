@@ -7353,7 +7353,7 @@ window.saveCroppedImageForSearch = async function() {
                 for(let i=0; i<64; i++) { 
                     if(masterProd.pHash[i] !== searchPHash[i]) diff++; 
                 }
-                if (diff <= 25) { 
+                if (diff <= 27) { 
                     isMatch = true;
                     console.log(`✅ pHash Match: ${masterProd.name} (Diff: ${diff})`);
                 }
@@ -7371,7 +7371,7 @@ window.saveCroppedImageForSearch = async function() {
                     }
                     const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
                     
-                    if (similarity > 0.70) { // ০.৭০ থ্রেশহোল্ড
+                    if (similarity > 0.65) { // ০.৭০ থ্রেশহোল্ড
                         isMatch = true;
                         console.log(`🧠 CLIP Match: ${masterProd.name} (Score: ${similarity.toFixed(3)})`);
                     }
