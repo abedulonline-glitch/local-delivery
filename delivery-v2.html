@@ -2208,6 +2208,32 @@
     }
   }
 
+// 🚀 ছবির Perceptual Hash (aHash) তৈরি করার ফাংশন
+async function generatePerceptualHash(imageUrl) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "Anonymous";
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 8; canvas.height = 8;
+            ctx.drawImage(img, 0, 0, 8, 8);
+            const data = ctx.getImageData(0, 0, 8, 8).data;
+            
+            let pixels = [];
+            for (let i = 0; i < data.length; i += 4) {
+                pixels.push(data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114);
+            }
+            let avg = pixels.reduce((a, b) => a + b, 0) / pixels.length;
+            let hash = '';
+            pixels.forEach(p => hash += (p > avg) ? '1' : '0');
+            resolve(hash);
+        };
+        img.onerror = () => resolve(null);
+        img.src = imageUrl;
+    });
+}
+  
   // ==================== SMART REGISTRATION MAP LOGIC ====================
   let regMap = null;
   let regMarker = null;
@@ -2299,6 +2325,8 @@
     }
   };
 
+ 
+  
   // ==================== ADMIN LOGIN & FORGOT PASSWORD LOGIC ====================
   let isAdminLoginMode = false;
 
@@ -6524,7 +6552,6 @@ window.saveMasterProduct = async function() {
   
   if (!name || !category) return alert("প্রোডাক্টের নাম এবং ক্যাটাগরি অবশ্যই দিতে হবে!");
 
-  // 🚀 বাটন সেফলি খোঁজা (যদি না থাকে তবে এরর দেবে না)
   const btn = document.getElementById('btn-save-mp');
   const originalText = btn ? btn.innerText : "💾 সেভ করুন";
   if (btn) { btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true; }
@@ -6534,6 +6561,8 @@ window.saveMasterProduct = async function() {
 
     if (isAdmin) {
         let generatedVectorStr = "";
+        let generatedPHash = "";
+        
         if (uploadedImageUrl && window.CLIPVisionModelWithProjection) {
           try {
             if (btn) btn.innerText = "🧠 AI ভেক্টর তৈরি হচ্ছে..."; 
@@ -6544,13 +6573,21 @@ window.saveMasterProduct = async function() {
             const image = await window.RawImage.fromURL(uploadedImageUrl);
             const image_inputs = await window.clipProcessor(image);
             const { image_embeds } = await window.clipVisionModel(image_inputs);
-            generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
+            
+            // 🚀 ৫১২ ডাইমেনশন (slice বাদ দেওয়া হয়েছে) এবং pHash তৈরি
+            generatedVectorStr = JSON.stringify(Array.from(image_embeds.data)); 
+            generatedPHash = await generatePerceptualHash(uploadedImageUrl);
           } catch (error) { console.error("Vector Error:", error); }
         }
 
         if (btn) btn.innerText = "💾 সেভ হচ্ছে...";
         await addDoc(collection(db, "master_products"), {
-          name, category, image: uploadedImageUrl || null, imageVector: generatedVectorStr, createdAt: serverTimestamp()
+          name: name, 
+          category: category, 
+          image: uploadedImageUrl || null, 
+          imageVector: generatedVectorStr, 
+          pHash: generatedPHash, // 🚀 নতুন ফিল্ড
+          createdAt: serverTimestamp()
         });
         alert("✅ সফলভাবে মাস্টার প্রোডাক্ট সেভ হয়েছে!");
         
@@ -6563,7 +6600,6 @@ window.saveMasterProduct = async function() {
         alert("✅ আপনার সাজেশন অ্যাডমিনের কাছে পাঠানো হয়েছে!");
     }
     
-    // ফর্ম রিসেট
     nameInput.value = ''; categoryInput.value = '';
     const imgPreview = document.getElementById('mp-image-preview');
     if(imgPreview) { imgPreview.style.display = 'none'; imgPreview.src = ''; }
@@ -7264,90 +7300,96 @@ window.handleSearchImage = function(event) {
   // 🚀 ক্রপ করা ছবি থেকে AI সার্চ চালানো
 
 window.saveCroppedImageForSearch = async function() {
-  if (!cropperInstance) return;
-  
-  const statusEl = document.getElementById('crop-status');
-  statusEl.innerText = "🔍 AI সার্চ শুরু হচ্ছে...";
-  statusEl.style.color = "#1a73e8";
-
-  try {
-    // ১. ক্রপ করা ছবি থেকে Canvas তৈরি
+    if (!cropperInstance) return;
     const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 400, maxHeight: 400 });
-    const base64Image = canvas.toDataURL('image/jpeg', 0.8);
-    console.log("✅ Cropped Image Ready");
-
-    // ২. AI মডেল লোড করা
-    if (!window.clipProcessor) {
-      statusEl.innerText = "🧠 AI মডেল লোড হচ্ছে... (একবারই)";
-      window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
-      window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
-    }
-    console.log("✅ AI Model Loaded");
-
-    // ৩. সার্চ ভেক্টর তৈরি
-    statusEl.innerText = "🧠 ভেক্টর তৈরি হচ্ছে...";
-    const image = await window.RawImage.fromURL(base64Image);
-    const image_inputs = await window.clipProcessor(image);
-    const { image_embeds } = await window.clipVisionModel(image_inputs);
+    const searchImageUrl = canvas.toDataURL('image/jpeg', 0.8);
     
-    const queryVector = Array.from(image_embeds.data);
-    imageSearchVector = queryVector;
-    console.log("✅ Query Vector Created, Length:", queryVector.length);
-
-    // ৪. ডেটাবেস থেকে সব প্রোডাক্ট নিয়ে Similarity চেক
-    statusEl.innerText = "🔍 ডেটাবেসে খোঁজা হচ্ছে...";
-    const productsRef = collection(db, "products");
-    const snapshot = await getDocs(productsRef);
-    
-    let scoredProducts = [];
-    let vectorCount = 0;
-
-    snapshot.forEach(docSnap => {
-      const prod = docSnap.data();
-      if (prod.imageVector && prod.imageVector !== "") {
-        try {
-          const prodVector = typeof prod.imageVector === 'string' ? JSON.parse(prod.imageVector) : prod.imageVector;
-          if (Array.isArray(prodVector) && prodVector.length > 0) {
-            vectorCount++;
-            const score = calculateCosineSimilarity(queryVector, prodVector);
-            scoredProducts.push({ product: prod, id: docSnap.id, score: score });
-          }
-        } catch(e) { console.warn("Vector parse error for:", prod.name); }
-      }
-    });
-
-    console.log(`✅ Found ${vectorCount} products with vectors out of ${snapshot.size}`);
-
-    // ৫. স্কোর অনুযায়ী সর্ট
-    scoredProducts.sort((a, b) => b.score - a.score);
-
-    // ৬. থ্রেশহোল্ড
-    const THRESHOLD = 0.55;
-    const matchedProducts = scoredProducts.filter(sp => sp.score >= THRESHOLD);
-    console.log("✅ Matched Products:", matchedProducts.length);
-
-    // ক্রপ মডাল বন্ধ করা
-    if (typeof closeCropModal === 'function') closeCropModal();
-    document.getElementById('search-image-preview').src = base64Image;
+    // UI তে ছবি দেখানো এবং লোডিং মেসেজ
+    document.getElementById('search-image-preview').src = searchImageUrl;
     document.getElementById('search-image-preview-container').style.display = 'block';
+    closeCropModal();
+    
+    const statusEl = document.getElementById('ai-loading-status');
+    if(statusEl) { statusEl.style.display = 'block'; statusEl.innerText = "🧠 AI সার্চ করছে..."; }
 
-    // ৭. রেজাল্ট দেখানো
-    if (matchedProducts.length === 0) {
-      document.getElementById('cst-product-grid').innerHTML = `
-        <div style="text-align:center; color:#999; padding:20px; grid-column: 1/-1;">
-          এই ছবির সাথে ${THRESHOLD*100}% মিল এমন কোনো প্রোডাক্ট পাওয়া যায়নি।<br>
-          <small>ডাটাবেসে ${vectorCount} টি প্রোডাক্টে AI ভেক্টর আছে।</small>
-        </div>`;
-    } else {
-      renderAISearchResults(matchedProducts);
+    try {
+        if (!window.clipProcessor) {
+            window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
+            window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
+        }
+        
+        // 🚀 ১. সার্চ করা ছবির ৫১২ ডাইমেনশন ভেক্টর এবং pHash বের করা
+        const image = await window.RawImage.fromURL(searchImageUrl);
+        const image_inputs = await window.clipProcessor(image);
+        const { image_embeds } = await window.clipVisionModel(image_inputs);
+        const searchVector = Array.from(image_embeds.data);
+        const searchPHash = await generatePerceptualHash(searchImageUrl);
+        
+        // 🚀 ২. ডেটাবেস থেকে সব প্রোডাক্ট এনে তুলনা করা
+        const snap = await getDocs(collection(db, "products"));
+        let matchedProducts = [];
+        
+        snap.forEach(doc => {
+            const prod = doc.data();
+            let isMatch = false;
+            let matchScore = 0;
+            
+            // 🎯 প্রথমে pHash চেক (১০০% এক্সাক্ট ম্যাচের জন্য)
+            if (prod.pHash && searchPHash) {
+                let diff = 0;
+                for(let i=0; i<64; i++) { if(prod.pHash[i] !== searchPHash[i]) diff++; }
+                if (diff <= 8) { // ৮ বিতের কম পার্থক্য মানে ছবি প্রায় একই
+                    isMatch = true;
+                    matchScore = 100;
+                }
+            }
+            
+            // 🎯 যদি pHash এ না ধরা পড়ে, তবে CLIP Vector চেক
+            if (!isMatch && prod.imageVector) {
+                const prodVector = JSON.parse(prod.imageVector);
+                if (prodVector.length === searchVector.length) {
+                    let dotProduct = 0, mag1 = 0, mag2 = 0;
+                    for(let i=0; i<512; i++) {
+                        dotProduct += searchVector[i] * prodVector[i];
+                        mag1 += searchVector[i] ** 2;
+                        mag2 += prodVector[i] ** 2;
+                    }
+                    const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
+                    // থ্রেশহোল্ড বাড়িয়ে ০.৮৫ করা হলো
+                    if (similarity > 0.85) {
+                        isMatch = true;
+                        matchScore = similarity * 100;
+                    }
+                }
+            }
+            
+            if (isMatch) matchedProducts.push({ ...prod, matchScore });
+        });
+        
+        // 🚀 ৩. স্কোর অনুযায়ী সাজানো (সবচেয়ে কাছাকাছি উপরে)
+        matchedProducts.sort((a, b) => b.matchScore - a.matchScore);
+        
+        // ৪. UI তে দেখানো (আপনার আগের ফাংশনটি)
+        if (typeof renderFilteredProducts === 'function') {
+            renderFilteredProducts(matchedProducts);
+        } else {
+            // আপনার প্রোডাক্ট গ্রিড রেন্ডার করার ফাংশন এখানে কল করুন
+            const grid = document.getElementById('cst-product-grid');
+            if (grid) {
+                if (matchedProducts.length === 0) {
+                    grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #999;">কোনো মিল পাওয়া যায়নি।</div>';
+                } else {
+                    // আপনার কার্ড রেন্ডার লজিক এখানে বসান
+                }
+            }
+        }
+
+    } catch (e) {
+        console.error("Search Error:", e);
+        alert("সার্চ করতে সমস্যা হয়েছে!");
+    } finally {
+        if(statusEl) statusEl.style.display = 'none';
     }
-
-  } catch (error) {
-    console.error("❌ AI Search Error:", error);
-    alert("ছবি সার্চে সমস্যা হয়েছে!\nএরর: " + error.message);
-    statusEl.innerText = "❌ ব্যর্থ!";
-    statusEl.style.color = "red";
-  }
 };
 
 // 🚀 Cosine Similarity ক্যালকুলেশন
@@ -8782,7 +8824,6 @@ window.saveBulkData = async function() {
   const btn = event.target;
   btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true;
 
-  // AI মডেল লোড (যদি আগে না থাকে)
   if (!window.clipProcessor && window.AutoProcessor) {
     try {
       window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
@@ -8798,8 +8839,8 @@ window.saveBulkData = async function() {
 
     let finalImageUrl = item.image;
     let generatedVectorStr = "";
+    let generatedPHash = "";
 
-    // ১. ছবি আপলোড (যদি নতুন Base64 হয়)
     if (finalImageUrl && finalImageUrl.startsWith('data:image')) {
       try {
         const formData = new FormData();
@@ -8811,17 +8852,16 @@ window.saveBulkData = async function() {
       } catch(e) { finalImageUrl = null; }
     }
 
-    // ২. AI ভেক্টর জেনারেশন
     if (finalImageUrl && window.clipVisionModel) {
       try {
         const image = await window.RawImage.fromURL(finalImageUrl);
         const image_inputs = await window.clipProcessor(image);
         const { image_embeds } = await window.clipVisionModel(image_inputs);
-        generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
+        generatedVectorStr = JSON.stringify(Array.from(image_embeds.data)); // 🚀 ৫১২ ডাইমেনশন
+        generatedPHash = await generatePerceptualHash(finalImageUrl); // 🚀 pHash
       } catch (err) { console.warn("Vector Error"); }
     }
 
-    // ৩. ডেটাবেসে সেভ বা আপডেট
     try {
       const collectionName = currentBulkRole === 'admin' ? "master_products" : "products";
       
@@ -8830,8 +8870,9 @@ window.saveBulkData = async function() {
         category: item.category || 'General',
         image: finalImageUrl || null, 
         imageVector: generatedVectorStr,
+        pHash: generatedPHash, // 🚀 নতুন ফিল্ড
         price: parseFloat(item.price) || 0,
-        adminMarkup: parseFloat(item.markup) || 0, // 🚀 মার্কআপ সেভ হচ্ছে
+        adminMarkup: parseFloat(item.markup) || 0,
         baseUnit: item.unit,
         baseWeight: item.weight,
         stock: item.stock,
@@ -8846,10 +8887,8 @@ window.saveBulkData = async function() {
       }
 
       if (item.id) {
-          // পুরোনো প্রোডাক্ট আপডেট
           await updateDoc(doc(db, collectionName, item.id), docData);
       } else {
-          // নতুন প্রোডাক্ট
           docData.createdAt = serverTimestamp();
           await addDoc(collection(db, collectionName), docData);
       }
@@ -9555,8 +9594,8 @@ window.approveProductRequest = async function(requestId, name, category, imageUr
 
     try {
         let generatedVectorStr = "";
+        let generatedPHash = "";
         
-        // ১. AI ভেক্টর জেনারেশন (আপনার আগের কোড অনুযায়ী)
         if (imageUrl && window.CLIPVisionModelWithProjection) {
             try {
                 if (!window.clipProcessor) {
@@ -9566,24 +9605,21 @@ window.approveProductRequest = async function(requestId, name, category, imageUr
                 const image = await window.RawImage.fromURL(imageUrl);
                 const image_inputs = await window.clipProcessor(image);
                 const { image_embeds } = await window.clipVisionModel(image_inputs);
-                generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
+                generatedVectorStr = JSON.stringify(Array.from(image_embeds.data)); // 🚀 ৫১২ ডাইমেনশন
+                generatedPHash = await generatePerceptualHash(imageUrl); // 🚀 pHash
             } catch (error) { console.error("Vector Error:", error); }
         }
 
-        // ২. মাস্টার প্রোডাক্টে সেভ করা
         await addDoc(collection(db, "master_products"), {
             name: name, 
             category: category, 
             image: imageUrl || null, 
             imageVector: generatedVectorStr, 
+            pHash: generatedPHash, // 🚀 নতুন ফিল্ড
             createdAt: serverTimestamp()
         });
 
-        // 🚀 ৩. সবচেয়ে গুরুত্বপূর্ণ ধাপ: রিকোয়েস্টটি ডেটাবেস থেকে ডিলিট করে দেওয়া
         await deleteDoc(doc(db, "product_requests", requestId));
-        
-        // আলাদা অ্যালার্ট দেওয়ার দরকার নেই, onSnapshot অটোমেটিক UI আপডেট করে দেবে।
-
     } catch (e) {
         console.error("Approval Error:", e);
         alert("অ্যাপ্রুভ করতে সমস্যা হয়েছে: " + e.message);
