@@ -2222,10 +2222,12 @@ async function generatePerceptualHash(imageUrl) {
             
             let pixels = [];
             for (let i = 0; i < data.length; i += 4) {
+                // গ্রেস্কেল ভ্যালু
                 pixels.push(data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114);
             }
             let avg = pixels.reduce((a, b) => a + b, 0) / pixels.length;
             let hash = '';
+            // ৬৪ বিটের হ্যাশ তৈরি
             pixels.forEach(p => hash += (p > avg) ? '1' : '0');
             resolve(hash);
         };
@@ -4985,24 +4987,27 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
   
-  window.saveShopProduct = async function() {
+window.saveShopProduct = async function() {
+    // 🚀 ১. ইনপুট ভ্যালু সঠিকভাবে রিড করা
     const price = parseFloat(document.getElementById('sp-price').value) || 0;
+    const stock = parseFloat(document.getElementById('sp-stock').value) || 0;
     const baseWeight = parseFloat(document.getElementById('sp-base-weight').value) || 1;
     const baseUnit = document.getElementById('sp-base-unit').value;
     const packagingCharge = parseFloat(document.getElementById('sp-packaging-charge').value) || 0;
-    const stock = parseFloat(document.getElementById('sp-stock').value) || 0;
     const stockUnit = document.getElementById('sp-stock-unit').value;
     const grade = document.getElementById('sp-grade').value;
 
-    if (price <= 0 || baseWeight <= 0) return alert("সঠিক ডিফল্ট দাম এবং ওজন দিন!");
+    // 🚀 ২. ভ্যালিডেশন (দাম ০ বা স্টক নেগেটিভ হতে পারবে না)
+    if (price <= 0) return alert("দয়া করে সঠিক দাম দিন!");
+    if (stock < 0) return alert("দয়া করে সঠিক স্টক দিন!");
 
-    // ১. অফার ট্যাগ সংগ্রহ
+    // ৩. অফার ট্যাগ সংগ্রহ
     let selectedTags = [];
     document.querySelectorAll('.offer-tag:checked').forEach(cb => {
       selectedTags.push(cb.value);
     });
 
-    // ২. স্মার্ট প্রাইসিং
+    // ৪. স্মার্ট প্রাইসিং
     const isSmartPricing = document.getElementById('sp-enable-smart-pricing').checked;
     let discountTiers = [];
     let extraChargeTiers = [];
@@ -5027,7 +5032,7 @@ document.addEventListener("DOMContentLoaded", () => {
       extraChargeTiers.sort((a, b) => b.qty - a.qty); 
     }
 
-    // ৩. ভ্যারিয়েন্ট ম্যাট্রিক্স
+    // ৫. ভ্যারিয়েন্ট ম্যাট্রিক্স
     let variants = [];
     const thead = document.getElementById('matrix-thead');
     const tbody = document.getElementById('matrix-tbody');
@@ -5062,7 +5067,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // ৪. সারপ্রাইজ গিফট
+    // ৬. সারপ্রাইজ গিফট
     let giftSlabs = [];
     document.querySelectorAll('#sp-gift-container > div').forEach(row => {
       const slab = parseFloat(row.querySelector('.gift-slab').value);
@@ -5074,13 +5079,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     giftSlabs.sort((a, b) => a.slab - b.slab);
 
-    // ৫. সেভ করা
+    // ৭. সেভ করার বাটন লোডিং স্টেট
     const modalBtn = document.querySelector('#dlv-set-price-modal .mp-btn-success');
-    const originalText = modalBtn.innerText;
-    modalBtn.innerText = "⏳ সেভ হচ্ছে..."; 
-    modalBtn.disabled = true;
+    const originalText = modalBtn ? modalBtn.innerText : "সেভ করুন";
+    if(modalBtn) { modalBtn.innerText = "⏳ সেভ হচ্ছে..."; modalBtn.disabled = true; }
 
     try {
+      // 🚀 ৮. প্রোডাক্টের মূল ডেটা
       const productData = {
         shopId: currentUser.uid,
         shopName: globalUserData.name || 'Unknown',
@@ -5088,42 +5093,53 @@ document.addEventListener("DOMContentLoaded", () => {
         name: selectedMasterProduct.name || 'Unknown',
         category: selectedMasterProduct.category || 'General',
         image: selectedMasterProduct.image || '',
-        price: price,
+        
+        // 🚀 দাম এবং স্টক এখানে নিখুঁতভাবে সেভ হবে
+        price: price, 
         baseWeight: baseWeight,
         baseUnit: baseUnit,
         packagingCharge: packagingCharge,
-        stock: stock,
+        stock: stock, 
         stockUnit: stockUnit,
         grade: grade,
+        
         isSmartPricing: isSmartPricing,
         discountTiers: discountTiers,
         extraChargeTiers: extraChargeTiers,
         variants: variants, 
         tags: selectedTags,
         giftSlabs: giftSlabs,
-        freeDelivery: globalUserData.freeDelivery || false, // 🚀 এই লাইনটি যোগ করুন
+        freeDelivery: globalUserData.freeDelivery || false,
         updatedAt: serverTimestamp()
       };
 
+      // 🚀 ৯. এডিট নাকি নতুন অ্যাড (সঠিক লজিক)
       if (selectedMasterProduct.docId) {
-        await updateDoc(doc(db, "products", selectedMasterProduct.docId), productData);
-        alert("প্রোডাক্ট সফলভাবে আপডেট হয়েছে!");
+        // যদি এডিট হয়, তবে নির্দিষ্ট ডকুমেন্ট আইডি আপডেট হবে
+        const productRef = doc(db, "products", selectedMasterProduct.docId);
+        await updateDoc(productRef, productData);
+        alert("✅ প্রোডাক্ট সফলভাবে আপডেট হয়েছে!");
       } else {
+        // যদি নতুন অ্যাড হয়
         productData.createdAt = serverTimestamp();
         await addDoc(collection(db, "products"), productData);
-        alert("প্রোডাক্ট সফলভাবে যুক্ত হয়েছে!");
+        alert("✅ প্রোডাক্ট সফলভাবে যুক্ত হয়েছে!");
       }
       
+      // মডাল বন্ধ করা
       document.getElementById('dlv-set-price-modal').classList.remove('active');
       
+      // 🚀 ১০. দোকানদারের প্রোডাক্ট লিস্ট এবং কাস্টমারের লিস্ট রিফ্রেশ করা (যাতে সাথে সাথে দেখা যায়)
+      if (typeof renderShopProducts === 'function') renderShopProducts();
+      if (typeof renderCustomerProducts === 'function') renderCustomerProducts();
+
     } catch (e) {
-      console.error(e);
-      alert("সেভ করতে সমস্যা: " + e.message);
+      console.error("Save Product Error:", e);
+      alert("সেভ করতে সমস্যা হয়েছে: " + e.message);
     } finally {
-      modalBtn.innerText = originalText;
-      modalBtn.disabled = false;
+      if(modalBtn) { modalBtn.innerText = originalText; modalBtn.disabled = false; }
     }
-  };
+};
 
   // ৫. নিজস্ব প্রোডাক্ট সেভ করা
   window.saveCustomProduct = async function() {
@@ -7460,10 +7476,22 @@ function renderFilteredProductsToGrid(products) {
 
 // ৫. ছবি সার্চ বাতিল করা
 window.clearImageSearch = function() {
-  document.getElementById('search-image-preview-container').style.display = 'none';
-  document.getElementById('camera-upload').value = '';
-  document.getElementById('cst-search-input').value = '';
-  filterCustomerProducts(); 
+    const previewContainer = document.getElementById('search-image-preview-container');
+    if(previewContainer) previewContainer.style.display = 'none';
+    
+    const previewImg = document.getElementById('search-image-preview');
+    if(previewImg) previewImg.src = '';
+
+    const cameraInput = document.getElementById('search-camera-input');
+    if(cameraInput) cameraInput.value = '';
+
+    const galleryInput = document.getElementById('search-gallery-input');
+    if(galleryInput) galleryInput.value = '';
+    
+    // সার্চ রিসেট করে সব প্রোডাক্ট আবার দেখানো
+    if(typeof filterCustomerProducts === 'function') {
+        filterCustomerProducts();
+    }
 };
  
   
