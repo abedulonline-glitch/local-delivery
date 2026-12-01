@@ -8529,23 +8529,58 @@ async function assignClosestDeliveryBoy(orderId, order) {
   };
 
   // ==================== BULK EDITOR LOGIC (PART 3) ====================
-//let bulkCategories = []; // ক্যাটাগরি লিস্ট জমা রাখার জন্য
+let bulkCategories = []; // ক্যাটাগরি লিস্ট জমা রাখার জন্য
 
 // ==================== UNIVERSAL BULK EDITOR LOGIC ====================
 let bulkEditorRows = []; 
 let currentBulkRole = 'admin';
 
 window.openBulkEditor = function() {
-  currentBulkRole = userRole; 
-  document.getElementById('bulk-editor-mode-label').innerText = `মোড: ${currentBulkRole === 'admin' ? 'অ্যাডমিন' : 'দোকানদার'}`;
-  
-  // অ্যাডমিন হলে মার্কআপ সেকশন দেখাবে, দোকানদার হলে হাইড থাকবে
-  document.getElementById('admin-markup-section').style.display = (currentBulkRole === 'admin') ? 'flex' : 'none';
+  try {
+    // ১. ইউজার রোল চেক করা
+    if (typeof userRole === 'undefined' || !userRole) {
+        return alert("এরর: ইউজার রোল পাওয়া যায়নি! দয়া করে রিফ্রেশ করুন।");
+    }
+    currentBulkRole = userRole; 
+    
+    const modeLabel = document.getElementById('bulk-editor-mode-label');
+    if (modeLabel) {
+        modeLabel.innerText = `মোড: ${currentBulkRole === 'admin' ? 'অ্যাডমিন' : 'দোকানদার'}`;
+    }
 
-  renderBulkTableHeaders();
-  bulkEditorRows = []; // রিসেট
-  renderBulkTable();
-  document.getElementById('dlv-bulk-editor-modal').classList.add('active');
+    // ২. মার্কআপ সেকশন কন্ট্রোল
+    const markupSec = document.getElementById('admin-markup-section');
+    if (markupSec) {
+        markupSec.style.display = (currentBulkRole === 'admin') ? 'flex' : 'none';
+    }
+
+    // ৩. টেবিল হেডার ও বডি রেন্ডার
+    if (typeof renderBulkTableHeaders === 'function') {
+        renderBulkTableHeaders();
+    } else {
+        console.warn("renderBulkTableHeaders ফাংশন পাওয়া যায়নি!");
+    }
+    
+    bulkEditorRows = []; // অ্যারে রিসেট
+    
+    if (typeof renderBulkTable === 'function') {
+        renderBulkTable();
+    } else {
+        console.warn("renderBulkTable ফাংশন পাওয়া যায়নি!");
+    }
+    
+    // ৪. মডাল ওপেন করা
+    const modal = document.getElementById('dlv-bulk-editor-modal');
+    if (modal) {
+        modal.classList.add('active');
+    } else {
+        alert("❌ এরর: dlv-bulk-editor-modal আইডি HTML-এ খুঁজে পাওয়া যায়নি!");
+    }
+
+  } catch (error) {
+    console.error("❌ Bulk Editor Open Error:", error);
+    alert("বাল্ক এডিটর ওপেন করতে সমস্যা হয়েছে: " + error.message);
+  }
 };
 
 window.switchBulkTab = function(tabId, btnEl) {
