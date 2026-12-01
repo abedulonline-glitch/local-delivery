@@ -427,18 +427,31 @@
   <div class="mp-container">
     
 <!-- 🚀 Universal Bulk Editor Modal (Admin & Shopkeeper) -->
+
+    <!-- 🚀 Universal Bulk Editor Modal (Admin & Shopkeeper) -->
 <div id="dlv-bulk-editor-modal" class="dlv-modal-overlay" style="z-index: 10005; padding: 0;">
-  <div class="dlv-modal-content" style="max-height: 100vh; height: 100vh; border-radius: 0; max-width: 100%; display: flex; flex-direction: column;">
+  <div class="dlv-modal-content" style="max-height: 100vh; height: 100vh; border-radius: 0; max-width: 100%; display: flex; flex-direction: column; position: relative; overflow: hidden;">
     
     <!-- হেডার -->
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 10px;">
       <h3 style="margin: 0; color: var(--mp-primary); font-size: 16px;">📦 বাল্ক প্রোডাক্ট এডিটর</h3>
-      <span class="dlv-modal-close" onclick="document.getElementById('dlv-bulk-editor-modal').classList.remove('active')" style="position: static; font-size: 28px;">&times;</span>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <!-- 🚀 নতুন: এক্সিস্টিং প্রোডাক্ট লোড বাটন -->
+        <button id="btn-load-existing" class="mp-btn" style="width: auto; margin: 0; padding: 6px 12px; font-size: 11px; background: #e8f0fe; color: var(--mp-primary); font-weight: bold;" onclick="loadExistingProducts()">📥 এক্সিস্টিং লোড</button>
+        <span class="dlv-modal-close" onclick="document.getElementById('dlv-bulk-editor-modal').classList.remove('active')" style="position: static; font-size: 28px;">&times;</span>
+      </div>
     </div>
 
-    <!-- মোড সুইচার (কোন রোলের জন্য খোলা হয়েছে) -->
-    <div id="bulk-editor-mode-label" style="font-size: 11px; font-weight: bold; color: #fff; background: var(--mp-warning); padding: 4px 8px; border-radius: 4px; margin-bottom: 10px; display: inline-block; align-self: flex-start;">
-      মোড: অ্যাডমিন
+    <!-- গ্লোবাল অ্যাডমিন মার্কআপ সেটিংস -->
+    <div id="admin-markup-section" style="display: none; background: #fff3e0; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #ffe082; display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <div style="font-size: 13px; font-weight: bold; color: #b06000;">💎 গ্লোবাল অ্যাডমিন মার্কআপ</div>
+        <div style="font-size: 10px; color: #666;">সব প্রোডাক্টে এই চার্জটি যোগ হবে</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 5px;">
+        <input type="number" id="global-markup-input" class="dlv-input" value="2" style="width: 60px; padding: 5px; text-align: center;" onchange="applyGlobalMarkup()">
+        <span style="font-size: 13px; font-weight: bold;">%</span>
+      </div>
     </div>
 
     <!-- ৩টি স্মার্ট ট্যাব -->
@@ -450,26 +463,23 @@
 
     <!-- ট্যাব ১: AI মাল্টি-ইমেজ (Zero Click) -->
     <div id="tab-ai-images" class="bulk-tab-content" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
-      <div style="border: 2px dashed var(--mp-primary); background: #e8f0fe; border-radius: 10px; padding: 25px 15px; text-align: center; cursor: pointer; margin-bottom: 10px;" onclick="document.getElementById('bulk-image-input').click()">
+      <div style="border: 2px dashed var(--mp-primary); background: #e8f0fe; border-radius: 10px; padding: 25px 15px; text-align: center; cursor: pointer; margin-bottom: 10px;" onclick="document.getElementById('bulk-ai-image-input').click()">
         <div style="font-size: 30px; margin-bottom: 5px;">📸</div>
         <div style="font-size: 14px; font-weight: bold; color: var(--mp-primary);">একসাথে ৩০-৫০টি ছবি সিলেক্ট করুন</div>
         <div style="font-size: 11px; color: #666; margin-top: 5px;">ছবির নাম থেকেই প্রোডাক্টের নাম অটো সেট হবে</div>
-        
-        <!-- 🚀 এখানে multiple অ্যাট্রিবিউটটি অবশ্যই থাকতে হবে -->
-        <input type="file" id="gift-image-input" accept="image/*" style="display: none;" onchange="handleImageSelect(event, 'gift')">
+        <input type="file" id="bulk-ai-image-input" accept="image/*" multiple style="display: none;" onchange="handleBulkImagesAI(event)">
       </div>
       
       <!-- টেবিল এরিয়া -->
       <div style="flex: 1; overflow: auto; border: 1px solid #ddd; border-radius: 8px; background: white; position: relative;">
-        <table id="bulk-editor-table" style="width: 100%; border-collapse: collapse; min-width: 600px; font-size: 12px;">
+        <table id="bulk-editor-table" style="width: 100%; border-collapse: collapse; min-width: 700px; font-size: 12px;">
           <thead style="background: #f8f9fa; position: sticky; top: 0; z-index: 10; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
             <tr id="bulk-table-headers">
               <!-- কলাম হেডার JS দিয়ে লোড হবে -->
             </tr>
           </thead>
           <tbody id="bulk-table-body">
-            <!-- রো JS দিয়ে লোড হবে -->
-            <tr><td colspan="5" style="text-align: center; padding: 20px; color: #999;">ছবি সিলেক্ট করুন অথবা ডেটা পেস্ট করুন</td></tr>
+            <tr><td colspan="7" style="text-align: center; padding: 20px; color: #999;">ছবি সিলেক্ট করুন অথবা ডেটা পেস্ট করুন</td></tr>
           </tbody>
         </table>
       </div>
@@ -488,8 +498,8 @@
         <div style="font-size: 40px; margin-bottom: 10px;">📂</div>
         <h4 style="margin-bottom: 10px;">CSV ফাইল আপলোড করুন</h4>
         <p style="font-size: 12px; color: #666; margin-bottom: 15px;">সঠিক ফরম্যাটে সেভ করা CSV ফাইল সিলেক্ট করুন।</p>
-        <button class="mp-btn mp-btn-primary" onclick="document.getElementById('bulk-csv-input').click()" style="width: auto; padding: 8px 20px;">ফাইল সিলেক্ট করুন</button>
-        <input type="file" id="bulk-image-input" accept="image/*" multiple style="display: none;" onchange="handleBulkImages(event)">
+        <button class="mp-btn mp-btn-primary" onclick="document.getElementById('bulk-csv-file-input').click()" style="width: auto; padding: 8px 20px;">ফাইল সিলেক্ট করুন</button>
+        <input type="file" id="bulk-csv-file-input" accept=".csv" style="display: none;" onchange="handleCSVUpload(event)">
         <div style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;">
           <a href="#" onclick="downloadCSVTemplate(event)" style="font-size: 12px; color: var(--mp-primary); font-weight: bold; text-decoration: underline;">⬇️ স্যাম্পল CSV টেমপ্লেট ডাউনলোড করুন</a>
         </div>
@@ -502,9 +512,47 @@
       <button class="mp-btn mp-btn-success" style="margin: 0; flex: 2;" onclick="saveBulkData()">💾 সব সেভ করুন</button>
     </div>
 
+    <!-- 🚀 নতুন: সাইড ড্রয়ার প্যানেল (More ডিটেইলস এডিটের জন্য) -->
+    <div id="bulk-side-drawer" style="position: absolute; top: 0; right: -100%; width: 80%; max-width: 350px; height: 100%; background: white; box-shadow: -2px 0 10px rgba(0,0,0,0.1); transition: 0.3s; z-index: 20; padding: 15px; display: flex; flex-direction: column; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px;">
+        <h4 style="margin: 0; color: var(--mp-primary);">⚙️ প্রোডাক্ট ডিটেইলস</h4>
+        <span onclick="closeBulkDrawer()" style="font-size: 24px; cursor: pointer; color: #666;">&times;</span>
+      </div>
+      
+      <input type="hidden" id="drawer-row-index">
+      
+      <div class="dlv-form-group">
+        <label style="font-size: 11px;">প্রোডাক্টের নাম</label>
+        <input type="text" id="drawer-name" class="dlv-input" style="padding: 6px;">
+      </div>
+      <div class="dlv-form-group">
+        <label style="font-size: 11px;">ইউনিট</label>
+        <select id="drawer-unit" class="dlv-input" style="padding: 6px;">
+          <option value="kg">kg</option><option value="gm">gm</option><option value="pcs">pcs</option><option value="box">Box</option><option value="sqft">Sqft</option>
+        </select>
+      </div>
+      <div class="dlv-form-group">
+        <label style="font-size: 11px;">ওজন / পরিমাণ</label>
+        <input type="number" id="drawer-weight" class="dlv-input" style="padding: 6px;">
+      </div>
+      <div class="dlv-form-group">
+        <label style="font-size: 11px;">স্টক</label>
+        <input type="number" id="drawer-stock" class="dlv-input" style="padding: 6px;">
+      </div>
+      <div class="dlv-form-group">
+        <label style="font-size: 11px;">HSN কোড</label>
+        <input type="text" id="drawer-hsn" class="dlv-input" style="padding: 6px;">
+      </div>
+      <div class="dlv-form-group" id="drawer-markup-group" style="display: none;">
+        <label style="font-size: 11px; color: #d93025;">ইন্ডিভিজুয়াল অ্যাডমিন মার্কআপ (₹)</label>
+        <input type="number" id="drawer-markup" class="dlv-input" style="padding: 6px;" placeholder="যেমন: 10">
+      </div>
+
+      <button class="mp-btn mp-btn-success" style="margin-top: auto;" onclick="saveBulkDrawer()">✅ আপডেট করুন</button>
+    </div>
+
   </div>
 </div>
-    
     <!-- ==================== CUSTOMER DASHBOARD ==================== -->
     <div id="dlv-view-customer" class="mp-hidden">
       <div class="dlv-wallet-header">
@@ -8485,130 +8533,312 @@ async function assignClosestDeliveryBoy(orderId, order) {
 let bulkEditorRows = []; // এখানে টেবিলের ডেটা জমা থাকবে
 let currentBulkRole = 'admin'; // ডিফল্ট
 
-// ১. বাল্ক এডিটর ওপেন করা
-window.openBulkEditor = function() {
-  try {
-    // 🚀 currentBulkRole ঠিক করা (Admin নাকি Shopkeeper)
-    currentBulkRole = window.currentUserRole || 'shopkeeper'; 
-    console.log("Bulk Editor Mode:", currentBulkRole);
 
-    const modeLabel = document.getElementById('bulk-editor-mode-label');
-    if (modeLabel) {
-        modeLabel.innerText = `মোড: ${currentBulkRole === 'admin' ? 'অ্যাডমিন (মাস্টার প্রোডাক্ট)' : 'দোকানদার (নিজস্ব স্টোর)'}`;
-    }
-    
-    // মোড অনুযায়ী কলাম হেডার তৈরি
-    renderBulkTableHeaders();
-    
-        clearBulkTable();
-    // 🚀 এখানে আপনার প্রোডাক্ট লোড করার ফাংশনটি কল করুন
-    if(typeof loadAdminMasterProducts === 'function') loadAdminMasterProducts();
-    // মডাল ওপেন করা
-    const modal = document.getElementById('dlv-bulk-editor-modal');
-    if (modal) {
-        modal.classList.add('active');
-    } else {
-        alert("বাল্ক এডিটর মডাল (HTML) খুঁজে পাওয়া যায়নি!");
-        console.error("Element with ID 'dlv-bulk-editor-modal' not found.");
-    }
-  } catch (error) {
-    console.error("Error opening bulk editor:", error);
-    alert("বাল্ক এডিটর ওপেন করতে সমস্যা হয়েছে: " + error.message);
-  }
+
+
+// ==================== BULK EDITOR LOGIC (PART 3) ====================
+let bulkCategories = []; // ক্যাটাগরি লিস্ট জমা রাখার জন্য
+
+// ==================== UNIVERSAL BULK EDITOR LOGIC ====================
+let bulkEditorRows = []; 
+let currentBulkRole = 'admin';
+
+window.openBulkEditor = function() {
+  currentBulkRole = userRole; 
+  document.getElementById('bulk-editor-mode-label').innerText = `মোড: ${currentBulkRole === 'admin' ? 'অ্যাডমিন' : 'দোকানদার'}`;
+  
+  // অ্যাডমিন হলে মার্কআপ সেকশন দেখাবে, দোকানদার হলে হাইড থাকবে
+  document.getElementById('admin-markup-section').style.display = (currentBulkRole === 'admin') ? 'flex' : 'none';
+
+  renderBulkTableHeaders();
+  bulkEditorRows = []; // রিসেট
+  renderBulkTable();
+  document.getElementById('dlv-bulk-editor-modal').classList.add('active');
 };
 
-// ২. ট্যাব সুইচ লজিক
 window.switchBulkTab = function(tabId, btnEl) {
-  // সব ট্যাব হাইড করা
   document.querySelectorAll('.bulk-tab-content').forEach(tab => tab.style.display = 'none');
   document.querySelectorAll('.bulk-tab-btn').forEach(btn => {
     btn.style.background = 'transparent';
     btn.style.boxShadow = 'none';
   });
-
-  // ক্লিক করা ট্যাব শো করা
   document.getElementById(`tab-${tabId}`).style.display = 'flex';
   btnEl.style.background = 'white';
   btnEl.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
 };
 
-// ৩. রোল অনুযায়ী কলাম হেডার রেন্ডার
 function renderBulkTableHeaders() {
   const thead = document.getElementById('bulk-table-headers');
-  let headers = '';
-  
+  let headers = `
+    <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">ছবি</th>
+    <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd; min-width: 150px;">প্রোডাক্টের নাম</th>
+    <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">ক্যাটাগরি</th>
+    <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">দোকানের রেট (₹)</th>
+  `;
   if (currentBulkRole === 'admin') {
-    headers = `
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">ছবি</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd; min-width: 150px;">প্রোডাক্টের নাম</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">ক্যাটাগরি</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">অ্যাকশন</th>
-    `;
-  } else {
-    // Shopkeeper মোডে বাড়তি কলাম থাকবে
-    headers = `
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">ছবি</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd; min-width: 150px;">প্রোডাক্টের নাম</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">ক্যাটাগরি</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">দাম (₹)</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">স্টক</th>
-      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd;">অ্যাকশন</th>
+    headers += `
+      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd; color: #d93025;">মার্কআপ (₹)</th>
+      <th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd; color: #0f9d58;">কাস্টমার রেট (₹)</th>
     `;
   }
-  
+  headers += `<th style="padding: 10px; text-align: left; border-bottom: 1px solid #ddd; width: 80px;">অ্যাকশন</th>`;
   thead.innerHTML = headers;
 }
 
-// ৪. টেবিল ক্লিয়ার করা
-window.clearBulkTable = function() {
-  bulkEditorRows = [];
-  const tbody = document.getElementById('bulk-table-body');
-  tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 20px; color: #999;">ছবি সিলেক্ট করুন অথবা ডেটা পেস্ট করুন</td></tr>`;
-  document.getElementById('bulk-excel-textarea').value = '';
-  document.getElementById('bulk-image-input').value = '';
-};
+function calculateCustomerPrice(price, markupStr) {
+  const markup = parseFloat(markupStr) || 0;
+  return (parseFloat(price) + markup).toFixed(2);
+}
 
-// ৬. টেবিল খালি হয়ে গেলে মেসেজ দেখানো
-window.checkBulkTableEmpty = function() {
-  const tbody = document.getElementById('bulk-table-body');
-  if (tbody.children.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 20px; color: #999;">ছবি সিলেক্ট করুন অথবা ডেটা পেস্ট করুন</td></tr>`;
+// ১. এক্সিস্টিং প্রোডাক্ট লোড করা
+window.loadExistingProducts = async function() {
+  const btn = document.getElementById('btn-load-existing');
+  btn.innerText = "⏳ লোড হচ্ছে..."; btn.disabled = true;
+  
+  try {
+    const collectionName = currentBulkRole === 'admin' ? "master_products" : "products";
+    const q = currentBulkRole === 'admin' ? collection(db, collectionName) : query(collection(db, collectionName), where("shopId", "==", currentUser.uid));
+    
+    const snap = await getDocs(q);
+    bulkEditorRows = []; // রিসেট
+
+    snap.forEach(doc => {
+      const data = doc.data();
+      bulkEditorRows.push({
+        id: doc.id, // 🚀 এক্সিস্টিং আইডি সেভ
+        image: data.image || '',
+        name: data.name || '',
+        category: data.category || '',
+        price: data.price || 0,
+        markup: data.adminMarkup || 0, // ইন্ডিভিজুয়াল মার্কআপ
+        unit: data.baseUnit || data.unit || 'pcs',
+        weight: data.baseWeight || 1,
+        stock: data.stock || 0,
+        hsn: data.hsn || '',
+        isNew: false // নতুন না
+      });
+    });
+
+    renderBulkTable();
+    alert(`✅ ${bulkEditorRows.length} টি প্রোডাক্ট লোড হয়েছে!`);
+  } catch(e) {
+    console.error(e);
+    alert("লোড করতে সমস্যা হয়েছে!");
+  } finally {
+    btn.innerText = "📥 এক্সিস্টিং লোড"; btn.disabled = false;
   }
 };
 
-// ==================== BULK EDITOR LOGIC (PART 3) ====================
-let bulkCategories = []; // ক্যাটাগরি লিস্ট জমা রাখার জন্য
+// ২. গ্লোবাল মার্কআপ অ্যাপ্লাই করা
+window.applyGlobalMarkup = function() {
+  const globalMarkup = parseFloat(document.getElementById('global-markup-input').value) || 0;
+  // সব রো-এর মার্কআপ আপডেট করা
+  bulkEditorRows.forEach(row => { row.markup = globalMarkup; });
+  renderBulkTable();
+};
 
-// ১. ছবি সিলেক্ট করার লজিক (AI Zero-Click)
-window.handleBulkImages = function(event) {
+// ৩. টেবিল রেন্ডার করা
+window.renderBulkTable = function() {
+  const tbody = document.getElementById('bulk-table-body');
+  if (bulkEditorRows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 20px; color: #999;">কোনো ডেটা নেই</td></tr>`;
+    return;
+  }
+
+  let html = '';
+  bulkEditorRows.forEach((item, index) => {
+    const customerPrice = calculateCustomerPrice(item.price, item.markup);
+    
+    html += `
+      <tr style="border-bottom: 1px solid #eee;">
+        <td style="padding: 8px;">
+          <div style="width: 40px; height: 40px; border-radius: 6px; overflow: hidden; background: #f0f2f5;">
+            ${item.image ? `<img src="${item.image}" style="width: 100%; height: 100%; object-fit: cover;">` : '📦'}
+          </div>
+        </td>
+        <td style="padding: 8px;"><input type="text" class="dlv-input" style="padding: 6px; font-size: 11px;" value="${item.name}" onchange="updateRowData(${index}, 'name', this.value)"></td>
+        <td style="padding: 8px;"><input type="text" class="dlv-input" style="padding: 6px; font-size: 11px;" value="${item.category}" onchange="updateRowData(${index}, 'category', this.value)"></td>
+        <td style="padding: 8px;"><input type="number" class="dlv-input" style="padding: 6px; font-size: 11px; width: 70px;" value="${item.price}" onchange="updateRowData(${index}, 'price', this.value); renderBulkTable();"></td>
+    `;
+
+    if (currentBulkRole === 'admin') {
+      html += `
+        <td style="padding: 8px;"><input type="number" class="dlv-input" style="padding: 6px; font-size: 11px; width: 60px; border-color: #d93025;" value="${item.markup}" onchange="updateRowData(${index}, 'markup', this.value); renderBulkTable();"></td>
+        <td style="padding: 8px; font-weight: bold; color: #0f9d58;">₹${customerPrice}</td>
+      `;
+    }
+
+    html += `
+        <td style="padding: 8px; text-align: center; display: flex; gap: 5px;">
+          <button onclick="openBulkDrawer(${index})" style="background: #e8f0fe; border: none; color: var(--mp-primary); padding: 4px 8px; border-radius: 4px; cursor: pointer;">⚙️</button>
+          <button onclick="removeBulkRow(${index})" style="background: none; border: none; color: red; cursor: pointer; font-size: 16px;">🗑️</button>
+        </td>
+      </tr>
+    `;
+  });
+  tbody.innerHTML = html;
+};
+
+window.updateRowData = function(index, field, value) {
+  bulkEditorRows[index][field] = value;
+};
+
+window.removeBulkRow = function(index) {
+  bulkEditorRows.splice(index, 1);
+  renderBulkTable();
+};
+
+// ৪. ড্রয়ার ওপেন ও ক্লোজ
+window.openBulkDrawer = function(index) {
+  const item = bulkEditorRows[index];
+  document.getElementById('drawer-row-index').value = index;
+  document.getElementById('drawer-name').value = item.name;
+  document.getElementById('drawer-unit').value = item.unit;
+  document.getElementById('drawer-weight').value = item.weight;
+  document.getElementById('drawer-stock').value = item.stock;
+  document.getElementById('drawer-hsn').value = item.hsn;
+  document.getElementById('drawer-markup').value = item.markup || 0;
+
+  document.getElementById('drawer-markup-group').style.display = (currentBulkRole === 'admin') ? 'block' : 'none';
+  
+  document.getElementById('bulk-side-drawer').style.right = '0';
+};
+
+window.closeBulkDrawer = function() {
+  document.getElementById('bulk-side-drawer').style.right = '-100%';
+};
+
+window.saveBulkDrawer = function() {
+  const index = document.getElementById('drawer-row-index').value;
+  const item = bulkEditorRows[index];
+
+  item.name = document.getElementById('drawer-name').value;
+  item.unit = document.getElementById('drawer-unit').value;
+  item.weight = parseFloat(document.getElementById('drawer-weight').value) || 1;
+  item.stock = parseFloat(document.getElementById('drawer-stock').value) || 0;
+  item.hsn = document.getElementById('drawer-hsn').value;
+  if (currentBulkRole === 'admin') {
+      item.markup = parseFloat(document.getElementById('drawer-markup').value) || 0;
+  }
+
+  renderBulkTable();
+  closeBulkDrawer();
+};
+
+// ৫. ছবি থেকে অটো-নেম তৈরি (AI ইমেজ)
+window.handleBulkImagesAI = function(event) {
   const files = event.target.files;
   if (!files || files.length === 0) return;
 
-  // আগে ফায়ারবেস থেকে ক্যাটাগরি লোড করে নেয়া
-  loadBulkCategories();
-
-  let processedCount = 0;
-
   Array.from(files).forEach(file => {
     const reader = new FileReader();
-    reader.onload = function(e) {
-      const base64Img = e.target.result;
-      
-      // 🚀 ফাইলের নাম থেকে অটো প্রোডাক্টের নাম তৈরি
+    reader.onload = (e) => {
       let autoName = file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ").replace(/-/g, " ");
       autoName = autoName.charAt(0).toUpperCase() + autoName.slice(1);
-
-      // টেবিলে নতুন রো যোগ করা
-      appendBulkRow(base64Img, autoName);
       
-      processedCount++;
-      if (processedCount === files.length) {
-        event.target.value = ''; // ইনপুট রিসেট
-      }
+      bulkEditorRows.push({
+        id: null, isNew: true, image: e.target.result, name: autoName, category: '',
+        price: 0, markup: parseFloat(document.getElementById('global-markup-input').value) || 0,
+        unit: 'pcs', weight: 1, stock: 0, hsn: ''
+      });
+      renderBulkTable();
     };
     reader.readAsDataURL(file);
   });
+  event.target.value = '';
 };
+
+// ৬. সব সেভ করা (AI ভেক্টরসহ)
+window.saveBulkData = async function() {
+  if (bulkEditorRows.length === 0) return alert("টেবিলে কোনো ডেটা নেই!");
+
+  const btn = event.target;
+  btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true;
+
+  // AI মডেল লোড (যদি আগে না থাকে)
+  if (!window.clipProcessor && window.AutoProcessor) {
+    try {
+      window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
+      window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
+    } catch(err) { console.warn("AI Model Error"); }
+  }
+
+  let successCount = 0;
+
+  for (let i = 0; i < bulkEditorRows.length; i++) {
+    const item = bulkEditorRows[i];
+    btn.innerText = `⏳ প্রসেসিং: ${item.name} (${i+1}/${bulkEditorRows.length})`;
+
+    let finalImageUrl = item.image;
+    let generatedVectorStr = "";
+
+    // ১. ছবি আপলোড (যদি নতুন Base64 হয়)
+    if (finalImageUrl && finalImageUrl.startsWith('data:image')) {
+      try {
+        const formData = new FormData();
+        formData.append("image", finalImageUrl.split(',')[1]);
+        const imgRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
+        const imgData = await imgRes.json();
+        if (imgData.success) finalImageUrl = imgData.data.url; 
+        else finalImageUrl = null;
+      } catch(e) { finalImageUrl = null; }
+    }
+
+    // ২. AI ভেক্টর জেনারেশন
+    if (finalImageUrl && window.clipVisionModel) {
+      try {
+        const image = await window.RawImage.fromURL(finalImageUrl);
+        const image_inputs = await window.clipProcessor(image);
+        const { image_embeds } = await window.clipVisionModel(image_inputs);
+        generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
+      } catch (err) { console.warn("Vector Error"); }
+    }
+
+    // ৩. ডেটাবেসে সেভ বা আপডেট
+    try {
+      const collectionName = currentBulkRole === 'admin' ? "master_products" : "products";
+      
+      let docData = {
+        name: item.name, 
+        category: item.category || 'General',
+        image: finalImageUrl || null, 
+        imageVector: generatedVectorStr,
+        price: parseFloat(item.price) || 0,
+        adminMarkup: parseFloat(item.markup) || 0, // 🚀 মার্কআপ সেভ হচ্ছে
+        baseUnit: item.unit,
+        baseWeight: item.weight,
+        stock: item.stock,
+        hsn: item.hsn,
+        updatedAt: serverTimestamp()
+      };
+
+      if (currentBulkRole === 'shopkeeper') {
+          docData.shopId = currentUser.uid;
+          docData.shopName = globalUserData.name || 'Unknown';
+          docData.isStandalone = true;
+      }
+
+      if (item.id) {
+          // পুরোনো প্রোডাক্ট আপডেট
+          await updateDoc(doc(db, collectionName, item.id), docData);
+      } else {
+          // নতুন প্রোডাক্ট
+          docData.createdAt = serverTimestamp();
+          await addDoc(collection(db, collectionName), docData);
+      }
+      successCount++;
+    } catch (err) { console.error("Save Error:", err); }
+  }
+
+  btn.innerText = "💾 সব সেভ করুন"; btn.disabled = false;
+  alert(`✅ সফলভাবে ${successCount} টি প্রোডাক্ট সেভ/আপডেট হয়েছে!`);
+  clearBulkTable();
+};
+
+window.clearBulkTable = function() {
+  bulkEditorRows = [];
+  renderBulkTable();
+};  
 
 // ২. ক্যাটাগরি লোড করার হেল্পার ফাংশন
 async function loadBulkCategories() {
@@ -8657,195 +8887,6 @@ window.parseExcelPaste = function() {
   } else {
     alert("❌ কোনো সঠিক ডেটা পাওয়া যায়নি। দয়া করে চেক করুন।");
   }
-};
-
-// 🚀 ৪. ক্যাটাগরি ড্রপডাউন আপডেট (আগের Part 2-এর appendBulkRow ফাংশনটি রিপ্লেস করছি)
-// 🚀 ৫. ডাইনামিক রো তৈরি করা (AI ইমেজ, CSV এবং ম্যানুয়াল সাপোর্টসহ)
-window.appendBulkRow = function(imageBase64, autoName, selectedCat = '', price = 0, stock = 0) {
-  const tbody = document.getElementById('bulk-table-body');
-  
-  // খালি মেসেজ থাকলে মুছে ফেলা
-  if (tbody.innerHTML.includes('ছবি সিলেক্ট করুন') || tbody.innerHTML.includes('ডেটা পেস্ট করুন')) {
-    tbody.innerHTML = '';
-  }
-
-  const rowId = 'bulk-row-' + Date.now() + Math.floor(Math.random()*1000);
-  const tr = document.createElement('tr');
-  tr.id = rowId;
-  tr.style.borderBottom = '1px solid #eee';
-
-  // ইমেজ কলাম
-  let imgSrc = imageBase64 || '';
-  let imageHtml = `
-    <td style="padding: 8px;">
-      <div style="width: 40px; height: 40px; border-radius: 6px; overflow: hidden; background: #f0f2f5; border: 1px solid #ddd; display: flex; justify-content: center; align-items: center;">
-        ${imgSrc ? `<img src="${imgSrc}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'; this.parentElement.innerHTML='🚫';">` : '📦'}
-      </div>
-    </td>
-  `;
-
-  // নাম কলাম
-  let nameHtml = `<td style="padding: 8px;"><input type="text" class="dlv-input" style="padding: 6px; font-size: 12px;" value="${autoName || ''}" placeholder="নাম লিখুন..."></td>`;
-
-  // ক্যাটাগরি কলাম (ডাইনামিক)
-  let optionsHtml = '<option value="">সিলেক্ট...</option>';
-  if (typeof bulkCategories !== 'undefined' && bulkCategories.length > 0) {
-    bulkCategories.forEach(cat => {
-      let isSelected = (selectedCat && cat.toLowerCase() === selectedCat.toLowerCase()) ? 'selected' : '';
-      optionsHtml += `<option value="${cat}" ${isSelected}>${cat}</option>`;
-    });
-  } else {
-    // ফলব্যাক যদি ক্যাটাগরি লোড না হয়
-    optionsHtml += `
-      <option value="Grocery" ${selectedCat === 'Grocery' ? 'selected' : ''}>Grocery</option>
-      <option value="Fruits" ${selectedCat === 'Fruits' ? 'selected' : ''}>Fruits</option>
-    `;
-  }
-
-  let catHtml = `
-    <td style="padding: 8px;">
-      <select class="dlv-input bulk-cat-select" style="padding: 6px; font-size: 12px; min-width: 100px;">
-        ${optionsHtml}
-      </select>
-    </td>
-  `;
-
-  // বাড়তি কলাম (শুধুমাত্র দোকানদারের জন্য)
-  let extraColsHtml = '';
-  if (currentBulkRole === 'shopkeeper') {
-    extraColsHtml = `
-      <td style="padding: 8px;"><input type="number" class="dlv-input bulk-price" style="padding: 6px; font-size: 12px; width: 70px;" value="${price > 0 ? price : ''}" placeholder="₹"></td>
-      <td style="padding: 8px;"><input type="number" class="dlv-input bulk-stock" style="padding: 6px; font-size: 12px; width: 70px;" value="${stock > 0 ? stock : ''}" placeholder="পরিমাণ"></td>
-    `;
-  }
-
-  // অ্যাকশন কলাম (ডিলিট এবং অ্যাডভান্স বাটন)
-let actionHtml = `
-  <td style="padding: 8px; text-align: center; display:flex; justify-content:center; gap:5px;">
-    <button onclick="document.getElementById('${rowId}').remove(); checkBulkTableEmpty();" style="background: none; border: none; color: var(--mp-danger); font-size: 16px; cursor: pointer;">🗑️</button>
-  </td>
-`;
-
-  tr.innerHTML = imageHtml + nameHtml + catHtml + extraColsHtml + actionHtml;
-  tbody.appendChild(tr);
-};
-
-window.saveBulkData = async function() {
-  const tbody = document.getElementById('bulk-table-body');
-  const rows = tbody.querySelectorAll('tr');
-  
-  if (rows.length === 0 || tbody.innerHTML.includes('ছবি সিলেক্ট করুন') || tbody.innerHTML.includes('ডেটা পেস্ট করুন')) {
-    return alert("টেবিলে কোনো ডেটা নেই!");
-  }
-
-  let dataToSave = [];
-  for (let tr of rows) {
-    const nameInput = tr.querySelector('input[type="text"]');
-    const catSelect = tr.querySelector('.bulk-cat-select');
-    if (!nameInput || !catSelect) continue;
-
-    const name = nameInput.value.trim();
-    const category = catSelect.value;
-    const imgEl = tr.querySelector('img');
-    const imgSrc = imgEl ? imgEl.src : '';
-
-    let price = 0, stock = 0;
-    if (currentBulkRole === 'shopkeeper') {
-      price = parseFloat(tr.querySelector('.bulk-price')?.value) || 0;
-      stock = parseFloat(tr.querySelector('.bulk-stock')?.value) || 0;
-      if (price <= 0 || stock <= 0) return alert(`⚠️ "${name || 'নামহীন'}" এর সঠিক দাম এবং স্টক দিন!`);
-    }
-
-    if (!name || !category) return alert(`⚠️ "${name || 'নামহীন'}" এর নাম এবং ক্যাটাগরি অবশ্যই দিতে হবে!`);
-    dataToSave.push({ name, category, image: imgSrc, price, stock });
-  }
-
-  // লোডিং ওভারলে
-  const overlay = document.createElement('div');
-  overlay.id = 'bulk-saving-overlay';
-  overlay.style.cssText = "position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); z-index:99999; display:flex; flex-direction:column; justify-content:center; align-items:center; color:white;";
-  overlay.innerHTML = `
-    <div class="dlv-spinner" style="margin-bottom:15px; width:50px; height:50px;"></div>
-    <h3 style="margin-bottom:10px; font-size:16px;" id="bulk-progress-title">প্রসেসিং হচ্ছে... (০/${dataToSave.length})</h3>
-    <div style="width:80%; max-width:300px; background:#555; height:10px; border-radius:5px; overflow:hidden;">
-      <div id="bulk-progress-bar" style="height:100%; background:var(--mp-success); width:0%; transition:0.3s;"></div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-
-  const progressTitle = document.getElementById('bulk-progress-title');
-  const progressBar = document.getElementById('bulk-progress-bar');
-
-  if (!window.clipProcessor && window.AutoProcessor) {
-    progressTitle.innerText = "🧠 AI মডেল লোড হচ্ছে...";
-    try {
-      window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
-      window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
-    } catch(err) { console.warn("AI Model Load Failed:", err); }
-  }
-
-  let successCount = 0;
-
-  for (let i = 0; i < dataToSave.length; i++) {
-    const item = dataToSave[i];
-    progressTitle.innerText = `প্রসেসিং: ${item.name} (${i+1}/${dataToSave.length})`;
-    progressBar.style.width = `${(i / dataToSave.length) * 100}%`;
-
-    let finalImageUrl = item.image;
-    let generatedVectorStr = "";
-
-    // ১. ছবি ImgBB-তে আপলোড
-    if (finalImageUrl && finalImageUrl.startsWith('data:image')) {
-      try {
-        const formData = new FormData();
-        formData.append("image", finalImageUrl.split(',')[1]);
-        const imgRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
-        const imgData = await imgRes.json();
-        if (imgData.success) { finalImageUrl = imgData.data.url; } else { finalImageUrl = null; }
-      } catch(e) { finalImageUrl = null; }
-    }
-
-    // 🚀 ২. AI ভেক্টর জেনারেশন (CLIP)
-    if (finalImageUrl && window.clipVisionModel) {
-      try {
-        progressTitle.innerText = `🧠 AI ভেক্টর তৈরি হচ্ছে: ${item.name}`;
-        const image = await window.RawImage.fromURL(finalImageUrl);
-        const image_inputs = await window.clipProcessor(image);
-        const { image_embeds } = await window.clipVisionModel(image_inputs);
-        generatedVectorStr = JSON.stringify(Array.from(image_embeds.data).slice(0, 256));
-      } catch (err) { console.warn("Vector Generation Failed:", err); }
-    }
-
-    // ৩. ডেটাবেসে সেভ
-    try {
-      if (currentBulkRole === 'admin') {
-        await addDoc(collection(db, "master_products"), {
-          name: item.name, category: item.category,
-          image: finalImageUrl || null, imageVector: generatedVectorStr,
-          createdAt: serverTimestamp()
-        });
-      } else {
-        await addDoc(collection(db, "products"), {
-          shopId: currentUser.uid, shopName: globalUserData.name || 'Unknown',
-          name: item.name, category: item.category,
-          image: finalImageUrl || null, imageVector: generatedVectorStr,
-          price: item.price, stock: item.stock,
-          baseWeight: 1, baseUnit: 'kg', packagingCharge: 0,
-          createdAt: serverTimestamp()
-        });
-      }
-      successCount++;
-    } catch (err) { console.error("Save Error for " + item.name, err); }
-
-    progressBar.style.width = `${((i+1) / dataToSave.length) * 100}%`;
-  }
-
-  setTimeout(() => {
-    if(document.body.contains(overlay)) document.body.removeChild(overlay);
-    alert(`✅ সফলভাবে ${successCount} টি প্রোডাক্ট সেভ হয়েছে!`);
-    document.getElementById('dlv-bulk-editor-modal').classList.remove('active');
-    clearBulkTable();
-  }, 500);
 };
   
    // 🚀 ৫. স্যাম্পল CSV টেমপ্লেট ডাউনলোড লজিক
