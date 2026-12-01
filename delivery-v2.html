@@ -7334,82 +7334,55 @@ window.saveCroppedImageForSearch = async function() {
             window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
         }
         
-        // ১. সার্চ ছবির ভেক্টর ও হ্যাশ
         const image = await window.RawImage.fromURL(searchImageUrl);
         const image_inputs = await window.clipProcessor(image);
         const { image_embeds } = await window.clipVisionModel(image_inputs);
         const searchVector = Array.from(image_embeds.data);
         const searchPHash = await generatePerceptualHash(searchImageUrl);
         
-        console.log("🔍 Search Vector Length:", searchVector.length);
-        console.log("🔍 Search pHash:", searchPHash);
-        
         const masterSnap = await getDocs(collection(db, "master_products"));
         let matchedMasterIds = [];
         
-        console.log("📦 Total Master Products in DB:", masterSnap.size);
-
         masterSnap.forEach(doc => {
             const masterProd = doc.data();
             let isMatch = false;
-            let phashDiff = 64; // ডিফল্ট সর্বোচ্চ
             
-            // 🚀 ডিবাগিং: প্রতিটি প্রোডাক্টের pHash মিলিয়ে দেখা
-            if (masterProd.pHash && searchPHash) {
-                if (masterProd.pHash.length !== searchPHash.length) {
-                    console.warn(`⚠️ pHash Length Mismatch for ${masterProd.name}: DB(${masterProd.pHash.length}) vs Search(${searchPHash.length})`);
-                } else {
-                    let diff = 0;
-                    for(let i=0; i<64; i++) { 
-                        if(masterProd.pHash[i] !== searchPHash[i]) diff++; 
+            // 🚀 ১. pHash চেক (লিমিট ১০ থেকে বাড়িয়ে ২৫ করা হলো)
+            if (masterProd.pHash && masterProd.pHash.length === 64 && searchPHash) {
+                let diff = 0;
+                for(let i=0; i<64; i++) { 
+                    if(masterProd.pHash[i] !== searchPHash[i]) diff++; 
+                }
+                if (diff <= 25) { 
+                    isMatch = true;
+                    console.log(`✅ pHash Match: ${masterProd.name} (Diff: ${diff})`);
+                }
+            }
+            
+            // 🚀 ২. CLIP Vector চেক (লিমিট ০.৮৫ থেকে কমিয়ে ০.৭০ করা হলো)
+            if (!isMatch && masterProd.imageVector) {
+                const prodVector = JSON.parse(masterProd.imageVector);
+                if (prodVector.length === searchVector.length) {
+                    let dotProduct = 0, mag1 = 0, mag2 = 0;
+                    for(let i=0; i<searchVector.length; i++) {
+                        dotProduct += searchVector[i] * prodVector[i];
+                        mag1 += searchVector[i] ** 2;
+                        mag2 += prodVector[i] ** 2;
                     }
-                    phashDiff = diff;
-                    if (diff <= 10) {
+                    const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
+                    
+                    if (similarity > 0.70) { // ০.৭০ থ্রেশহোল্ড
                         isMatch = true;
-                        console.log(`✅ pHash Match Found: ${masterProd.name} (Diff: ${diff})`);
+                        console.log(`🧠 CLIP Match: ${masterProd.name} (Score: ${similarity.toFixed(3)})`);
                     }
                 }
             }
             
-            // 🚀 ডিবাগিং: CLIP ভেক্টর ম্যাচিং
-            let clipScore = 0;
-            if (!isMatch && masterProd.imageVector) {
-                try {
-                    const prodVector = JSON.parse(masterProd.imageVector);
-                    if (prodVector.length === searchVector.length) {
-                        let dotProduct = 0, mag1 = 0, mag2 = 0;
-                        for(let i=0; i<searchVector.length; i++) {
-                            dotProduct += searchVector[i] * prodVector[i];
-                            mag1 += searchVector[i] ** 2;
-                            mag2 += prodVector[i] ** 2;
-                        }
-                        clipScore = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
-                        
-                        if (clipScore > 0.85) {
-                            isMatch = true;
-                            console.log(`🧠 CLIP Match Found: ${masterProd.name} (Score: ${clipScore.toFixed(3)})`);
-                        } else if (clipScore > 0.70) {
-                            // যেগুলো কাছাকাছি কিন্তু ফেল করেছে, সেগুলোও দেখার জন্য
-                            console.log(`🔍 Close CLIP: ${masterProd.name} (Score: ${clipScore.toFixed(3)})`);
-                        }
-                    } else {
-                        console.warn(`⚠️ Vector Length Mismatch for ${masterProd.name}: DB(${prodVector.length}) vs Search(${searchVector.length})`);
-                    }
-                } catch(e) { console.error("Vector Parse Error:", masterProd.name, e); }
-            }
-
-            // যদি একদমই ম্যাচ না করে, তবুও কনসোলে দেখাবো কেন হলো না
-            if (!isMatch && (phashDiff < 20 || clipScore > 0.60)) {
-                console.log(`❌ Not a match: ${masterProd.name} | pHash Diff: ${phashDiff} | CLIP Score: ${clipScore.toFixed(3)}`);
-            }
-
             if (isMatch) {
                 matchedMasterIds.push(doc.id);
             }
         });
         
-        console.log("🎯 Matched Master IDs:", matchedMasterIds);
-
         if (matchedMasterIds.length === 0) {
             if (typeof renderFilteredProducts === 'function') renderFilteredProducts([]);
             if(statusEl) statusEl.innerText = "❌ কোনো ম্যাচ পাওয়া যায়নি।";
@@ -7417,7 +7390,6 @@ window.saveCroppedImageForSearch = async function() {
             return;
         }
 
-        // ব্রিজিং: products কালেকশন থেকে দোকানদারের প্রোডাক্ট আনা
         const productsSnap = await getDocs(collection(db, "products"));
         let matchedProducts = [];
         
@@ -7428,8 +7400,6 @@ window.saveCroppedImageForSearch = async function() {
             }
         });
         
-        console.log("🛍️ Matched Shopkeeper Products:", matchedProducts);
-
         if (typeof renderFilteredProducts === 'function') {
             renderFilteredProducts(matchedProducts);
         }
