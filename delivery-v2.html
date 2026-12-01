@@ -7353,7 +7353,7 @@ window.saveCroppedImageForSearch = async function() {
                 for(let i=0; i<64; i++) { 
                     if(masterProd.pHash[i] !== searchPHash[i]) diff++; 
                 }
-                if (diff <= 27) { 
+                if (diff <= 30) { 
                     isMatch = true;
                     console.log(`✅ pHash Match: ${masterProd.name} (Diff: ${diff})`);
                 }
