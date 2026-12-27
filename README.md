@@ -1,187 +1,598 @@
-# 🚀 Hyperlocal Delivery & Marketplace System (v3)
 
-## 📌 Project Overview
-This is a comprehensive, single-page application (SPA) built with **Vanilla JavaScript**, **Firebase (Firestore & Auth)**, and **GitHub Pages**. It serves as a multi-vendor hyperlocal delivery and marketplace ecosystem, designed for local businesses (Grocery, Restaurant, Tiles, Marble, etc.) and independent shopkeepers.
+# 🛵 Hyperlocal Delivery & Marketplace System (v3)
 
-The system operates on a multi-tenant SaaS model where the Admin controls the platform, Managers oversee specific PIN codes, Shopkeepers sell products, Wholesalers sell in bulk, Delivery Boys fulfill orders, and Customers make purchases.
+এটি একটি সম্পূর্ণ **ফ্রি (Free) ওয়েব-বেজড মাল্টি-ভেন্ডর, মাল্টি-টেন্যান্ট হাইপারলোকাল ডেলিভারি ও মার্কেটপ্লেস প্ল্যাটফর্ম**। কোনো পেইড সার্ভার, পেইড গেটওয়ে বা ডেডিকেটেড ব্যাকএন্ড ছাড়াই এটি **GitHub Pages** এবং **Firebase Free Plan**-এ চলার জন্য ডিজাইন করা হয়েছে। মোবাইল ও ডেস্কটপ—দুই জায়গাতেই রেসপন্সিভ। মূল অ্যাপ একটি Single Page Application (`delivery-v2.html`), সাথে আলাদা ওয়্যারহাউজ প্যানেল (`warehouse.html`)।
 
 ---
 
-## 📂 Quick Access to Project Files
+## 🛠️ টেক স্ট্যাক (Tech Stack)
 
-> **For AI Models & Developers:** Click the links below to instantly view the raw code for each file.
-
-*   **[delivery-v2.html](https://raw.githubusercontent.com/abedulonline-glitch/coupon-app/main/delivery-v2.html)** - The core Hyperlocal Delivery, POS, and Manager Dashboard App.
-*   **[warehouse.html](https://raw.githubusercontent.com/abedulonline-glitch/coupon-app/main/warehouse.html)** - Smart Inventory, Party Management (GST Auto-fill), and Dispatch Approval System.
-*   **[firebase-config-beta.js](https://raw.githubusercontent.com/abedulonline-glitch/coupon-app/main/firebase-config-beta.js)** - Firebase project credentials and initialization.
-*   **[i18n.js](https://raw.githubusercontent.com/abedulonline-glitch/coupon-app/main/i18n.js)** - Multi-language dictionary.
-
----
-
-## 🏗️ Tech Stack & Libraries
-*   **Frontend:** HTML5, CSS3, Vanilla JavaScript (ES Modules)
-*   **Backend / Database:** Firebase (Firestore, Auth)
-*   **Hosting:** GitHub Pages
-*   **Libraries Used:**
-    *   `Leaflet.js`: For interactive maps (Customer address, Shop location, Manager tracking).
-    *   `Cropper.js`: For image cropping before upload.
-    *   `ImgBB API`: For image hosting.
-    *   `JsBarcode`: For generating product barcodes.
-    *   `html5-qrcode`: For the POS barcode scanner.
-    *   `@xenova/transformers`: For AI-based Image Search (CLIP model).
-    *   `Fuse.js`: For fuzzy text search.
+| উপাদান | প্রযুক্তি |
+|---|---|
+| Frontend | HTML5, CSS3, Vanilla JavaScript (ES Modules) |
+| Hosting | GitHub Pages |
+| Database & Auth | Firebase Firestore (Free Plan) + Firebase Auth |
+| Firebase SDK | Modular v10.7.1 (`delivery-v2.html`), Compat v10.7.1 (`warehouse.html`) — মিশ্রিত করা যাবে না |
+| Image Hosting | ImgBB API (Free) |
+| Map | Leaflet.js 1.9.4 + OpenStreetMap + ArcGIS World Imagery (Satellite) |
+| Route Planning | OSRM (`router.project-osrm.org`) |
+| Reverse Geocode | Nominatim (`nominatim.openstreetmap.org`) |
+| Image Cropper | Cropper.js 1.6.1 |
+| Barcode Generator | JsBarcode 3.11.5 (CODE128) |
+| Barcode/QR Scanner | html5-qrcode 2.3.8 |
+| QR Generator | qrcodejs 1.0.0 |
+| Fuzzy Search | Fuse.js 7.0.0 |
+| AI Image Search | @xenova/transformers 2.17.2 (CLIP Vision, 512-dim) |
+| Perceptual Hash | নিজস্ব aHash (8×8 গ্রেস্কেল, 64-bit) |
+| Multi-language | Custom `delivery-i18n.js` (১২ ভাষা, ৬টি কী — অসম্পূর্ণ) |
 
 ---
 
-## 👥 User Roles & Access Levels
+## 📂 ফাইল স্ট্রাকচার
 
-1.  **Super Admin / Admin:**
-    *   Creates Master Products (Name, Category, Image only).
-    *   Manages Platform Settings (Commission rates, subscription fees, delivery charges).
-    *   Approves/Rejects Shopkeepers and Delivery Boys.
-    *   Manages Categories and Category Requests.
-    *   Approves Product Requests sent by Shopkeepers.
-    *   Generates and prints A4 Barcode sheets.
+| ফাইল | লাইন (আনুমানিক) | কাজ | Firebase SDK |
+|---|---|---|---|
+| `delivery-v2.html` | ~৯৯০০ | ⭐ মূল অ্যাপ — সব UI + সব লজিক (৬ রোলের ড্যাশবোর্ড, সব মডাল) | Modular v10.7.1 |
+| `warehouse.html` | ~৭০০ | 🏢 ওয়্যারহাউজ প্যানেল (স্টক, GST, ডেসপ্যাচ, বাল্ক প্রোডাক্ট) | Compat v10.7.1 |
+| `delivery-firebase-config.js` | ~২০ | শুধু Firebase কনফিগ এক্সপোর্ট (modular) — `delivery-v2.html` এ import হয় না | Modular |
+| `delivery-i18n.js` | ~২৫ | ১২ ভাষার ৬টি কী | — |
+| `README.md` | — | এই ফাইল | — |
 
-2.  **Manager:**
-    *   Assigned to one or multiple PIN codes.
-    *   Manages Shopkeepers and Delivery Boys within their PIN codes.
-    *   Can force-assign orders to delivery boys if no one bids.
-    *   Has a live tracking map of shops and delivery boys in their area.
-    *   Manages the Warehouse Panel (Stock, Dispatch Approvals).
-
-3.  **Shopkeeper:**
-    *   Selects products from the Admin's Master Catalog (or adds custom products in SaaS mode).
-    *   Sets Base Price, Weight, Stock, Packaging Charges, and Dynamic Discount Rules.
-    *   Can use the B2B Wholesale Market to purchase bulk items from Wholesalers.
-    *   Purchases Subscriptions (Premium Badge, Barcode Plan, Standalone Mode).
-    *   Requests new products to the Admin.
-
-4.  **Wholesaler (B2B):**
-    *   Registers as a bulk supplier.
-    *   Lists products from the Admin's Master Catalog with Bulk Price and Minimum Order limits.
-    *   Receives B2B orders from Shopkeepers.
-
-5.  **Delivery Boy:**
-    *   Registers without a mandatory location.
-    *   Bids on "Ready" orders (Reverse Auction with 120s Timer & Anti-sniping logic).
-    *   Uses the 4-digit Pickup OTP to collect goods from the Shopkeeper.
-    *   Uses the Delivery OTP to hand over the goods to the customer.
-    *   Maintains Stock Dispatch requests in the Warehouse panel.
-
-6.  **Customer:**
-    *   Registers using Phone-as-Email method.
-    *   Browses products based on Distance Range (1-15 km slider).
-    *   Uses the Smart Weight/Budget Calculator for custom quantities.
-    *   Places orders (Single or Multi-shop Smart Cart).
-    *   Can opt for Token/Advance payment (Auto-refund on expiry).
-    *   Tracks delivery boys live (with AI offline speed logic).
-    *   Receives Scratch Cards/Gifts upon successful deals.
+> ⚠️ `delivery-v2.html` ও `warehouse.html` দুটি ভিন্ন Firebase SDK স্টাইল ব্যবহার করে (modular vs compat)। একই Firestore ডেটাবেস শেয়ার করে, কিন্তু API ভিন্ন — মিশ্রিত করা যাবে না।
 
 ---
 
-## 🗄️ Database Structure (Firestore Collections)
+## 🔐 অথেনটিকেশন, রোল ও নিরাপত্তা
 
-*   `users`: Profiles (Admin, Manager, Shopkeeper, Delivery, Customer, Wholesaler). Includes `walletBalance`, `role`, `pinCode`, `lat`, `lng`, `managerPins`, `isPremium`, `isBarcodeActive`, `freeDelivery`, etc.
-*   `master_products`: Created by Admin. Fields: `name`, `category`, `image`, `imageVector` (AI feature).
-*   `products`: Created by Shopkeepers/Wholesalers. Fields: `shopId`, `masterProductId`, `price`, `baseWeight`, `unit`, `stock`, `productType` (retail/wholesale), `minOrderQty`, `discountTiers`, `giftSlabs`, `imageVector`.
-*   `orders`: Fields: `customerId`, `shopId`, `deliveryBoyId`, `items`, `status` (pending_shop_accept, preparing, bidding, assigned, picked_up, delivered, cancelled), `otp`, `pickupOtp`, `deliveryCharge`, `tokenData`, `giftStatus`, `giftDetails`.
-*   `parties`: Supplier/Customer data for GST Billing. Fields: `name`, `phone`, `address`, `gst`, `partyType` (supplier/customer).
-*   `inventory_stock`: Warehouse stock. Fields: `productName`, `warehouse`, `rack`, `distance`, `side`, `quantity`, `partyId`.
-*   `dispatch_requests`: Delivery Boy's pick requests waiting for Manager approval.
-*   `gifts`: Scratch card gift items (Name, Image).
-*   `product_requests`: New product suggestions sent by Shopkeepers.
-*   `categories`: Approved categories by Admin.
-*   `system_settings`: Global configurations (`global_config` document with commission, fees, delivery rates).
-*   `ads`: Promotional images/videos (supports Role/Pincode/Phone targeting).
+### রোল হায়ারার্কি
 
----
+| ভূমিকা | অ্যাক্সেস | ডেটা স্কোপ | লগইন |
+|---|---|---|---|
+| **Admin** | সব কিছু | সব | Email + Password |
+| **Manager** | নিজের পিনকোড এলাকা | `managerPins`-এর মধ্যে | Phone-as-Email |
+| **Shopkeeper** | নিজের দোকান, প্রোডাক্ট, অর্ডার, খাতা, POS, বারকোড | নিজের `shopId` | Phone-as-Email |
+| **Wholesaler** | নিজের পাইকারি প্রোডাক্ট (B2B) | নিজের `shopId` | Phone-as-Email |
+| **Delivery Boy** | বিডিং অর্ডার, চলমান ডেলিভারি, ট্র্যাকিং, আয় | নিজের `deliveryBoyId` | Phone-as-Email |
+| **Customer** | ব্রাউজ, কার্ট, অর্ডার, ওয়ালেট, খাতা, ট্র্যাকিং | নিজের `customerId` | Phone-as-Email |
 
-## 🧠 Core Business Logic & Algorithms
+### ফোন-as-ইমেইল কৌশল
+- ফোন → `{phone}@delivery.com`
+- ফিক্সড পাসওয়ার্ড: `DUMMY_PASSWORD = "Delivery@123"`
+- `handleLogin()` → `signInWithEmailAndPassword`
+- লগইন সফল হলে `masterCategory` আপডেট (customer/shopkeeper)
+- `onAuthStateChanged` → `setupUIForRole()` → ড্যাশবোর্ড
 
-### 1. Smart Cart & Multi-Vendor Order Splitting
-*   Customers can add products from multiple shops into a single Smart Cart.
-*   The system internally splits the order into separate orders for each shop but shows a single bill to the customer.
-*   **Variant Selection:** Customers can select Brand & Size (e.g., Gamesh 100gm) directly inside the cart.
+### অ্যাডমিন লগইন
+- `toggleAdminLoginMode()` — ফর্ম টগল
+- `handleAdminLogin()` — `signInWithEmailAndPassword(auth, email, password)`
+- `handleForgotPassword()` — ⚠️ `sendPasswordResetEmail` import করা হয়নি → `ReferenceError`
 
-### 2. Dynamic Delivery Charge & Free Delivery
-*   Delivery charge is calculated based on Base Charge + Distance (per km) + Weight (per kg).
-*   **Delivery Modes:** 
-    *   Urgent: Full Charge + Urgent Extra.
-    *   Same Day: Full Charge (or 50% if free delivery is active).
-    *   Next Day: Half Charge (or 100% Free if free delivery is active).
-*   **Global Free Delivery:** Admin can toggle a switch to make delivery free for everyone.
-*   **Shop Free Delivery:** Shopkeepers can toggle free delivery for their specific products.
+### রেজিস্ট্রেশন (`handleRegister`)
+1. নাম + ১০-ডিজিট ফোন ভ্যালিডেশন
+2. `shopkeeper` হলে ম্যাপ লোকেশন বাধ্যতামূলক
+3. প্রোফাইল ছবি ImgBB-তে আপলোড (⚠️ দুইবার আপলোড হয়)
+4. `createUserWithEmailAndPassword`
+5. Nominatim reverse geocode → `pinCode` (ফলব্যাক `"000000"`)
+6. `users/{uid}`-এ ডকুমেন্ট সেভ
 
-### 3. Reverse Auction (Bidding) & Auto-Dispatch
-*   When a shopkeeper marks an order as `ready`, Delivery Boys can **Bid** on it.
-*   **Timer Logic:** 120 seconds for normal, 45 seconds for urgent orders.
-*   **Anti-Sniping:** If a bid is placed in the last 10 seconds, the timer extends by 15 seconds.
-*   **Auto-Assign:** After the timer ends, the system automatically assigns the order to the lowest bidder.
+### URL রোল ও রেফারেল
+- `?role=shopkeeper` → `registerRole` সেট → UI আপডেট
+- `?ref={uid}` → `localStorage.setItem('dlv_referrer_id', refId)`
 
-### 4. Subscription & Monetization (Admin Revenue)
-*   **Premium/Verified Badges, Barcode Plan, Standalone Mode** for Shopkeepers.
-*   **Token/Advance System:** Customers can pay a token amount (Fixed ₹ or %) at checkout. If the deal isn't completed within the expiry time (e.g., 48h), the order is cancelled and the token is auto-refunded to the Customer's wallet.
+### রেফারেল সিস্টেম
+- `shareApp()` — `?ref=${uid}` লিংক
+- `processReferralReward(orderData)` — শর্ত: `price >= 500`, `referredBy` আছে, `hasGivenReferralReward === false` → referrer admin না হলে ₹২০ বোনাস
+- ⚠️ স্বাভাবিক OTP ডেলিভারিতে কল হয় না, শুধু Force Delivery-তে
 
-### 5. Anti-Fraud & Security
-*   **Two-Step OTP:** Pickup OTP (Shopkeeper to Delivery Boy) and Delivery OTP (Customer to Delivery Boy).
-*   **Maker-Checker System:** Delivery Boys request stock dispatch; Managers must approve it to deduct the stock.
-*   **WebRTC Ready:** Architecture supports masked calling between Customer, Delivery Boy, and Manager.
-
-### 6. AI Image Search (CLIP Model)
-*   Uses CLIP Vision Model (`Xenova/clip-vit-base-patch32`).
-*   When a product is added, an `imageVector` (256 dimensions) is generated.
-*   Customers can take a photo, crop it, and search for visually similar products using Cosine Similarity.
-*   Threshold is set to 0.55 (55%).
-
-### 7. Smart Scratch Card & Gifts
-*   Customers receive a locked Scratch Card upon placing a Token order.
-*   The card unlocks only when the Manager clicks "Deal Complete".
-*   The customer scratches the card (Canvas-based) to reveal the gift.
-*   The Manager clicks "Gift Given" to hide the card from the customer's dashboard.
+### নিরাপত্তা
+- কোনো ডিভাইস বাইন্ডিং/Passkey নেই
+- ⚠️ `DUMMY_PASSWORD` ও `IMGBB_API_KEY` হার্ডকোডেড — সিকিউরিটি সেকশন দেখুন
 
 ---
 
-## 📱 POS (Point of Sale) System
-*   **Instant Scanner:** Uses the phone's camera to scan barcodes.
-*   **Quick Billing:** Automatically adds scanned items, allows manual quantity adjustments (`+`/`-`), and calculates the total.
-*   **WhatsApp Receipt:** Sends a pre-formatted text receipt to the customer.
-*   **A4 Barcode Print:** Admins can generate an A4 PDF/Print sheet.
+## 🗄️ Firestore ডেটা মডেল (Collections)
+
+### `users`
+```js
+{
+  name, phone, email, role: "admin|manager|shopkeeper|wholesaler|delivery|customer",
+  masterCategory, walletBalance: 0, isManager: false, managerPins: [],
+  pinCode, lat, lng, profilePic,
+  addresses: [{type, text, landmark, lat, lng}],
+  isPremium, isVerified, isBarcodeActive, barcodePlanExpiry, isStandalone,
+  freeDelivery, selfDeliveryOnly, isBulkDiscountActive, autoDispatch,
+  isOfflineMode, offlineSpeed, offlineReason,
+  referredBy, hasGivenReferralReward, khataDue,
+  isOnline, lastLocationUpdate, createdAt
+}
+```
+
+master_products
+
+```js
+{ name, category, image, imageVector, pHash, createdAt }
+```
+
+products
+
+```js
+{
+  shopId, shopName, masterProductId, name, category, image,
+  price, baseWeight, baseUnit, packagingCharge, stock, stockUnit, grade,
+  isSmartPricing, discountTiers: [{qty, pct}], extraChargeTiers: [{qty, pct}],
+  variants: [{brand, size, unit, price}], tags: [], giftSlabs: [{slab, name, val}],
+  freeDelivery, shopLat, shopLng, shopPinCode,
+  productType: "wholesale" | undefined, minOrderQty,
+  isPremium, isVerified, isStandalone, imageVector, pHash,
+  adminMarkup, hsn, createdAt, updatedAt
+}
+```
+
+orders
+
+```js
+{
+  masterOrderId, customerId, customerName, customerPhone,
+  customerAddress, landmark, lat, lng,
+  shopId, shopName, shopLat, shopLng, shopPinCode,
+  items: [{prodId, name, qty, price, selectedBrand, selectedSize, selectedUnit, basePrice, shopId, shopName, image}],
+  price, deliveryCharge, totalPaidByCustomer,
+  otp, pickupOtp,
+  status: "pending_shop_accept|preparing|bidding|assigned|picked_up|delivered|rejected_by_shop|cancelled",
+  deliveryMode: "urgent|sameday|nextday",
+  paymentMethod: "wallet|cod|credit", paymentStatus: "pending|paid|due|cod_pending",
+  bidEndTime, lowestBid, lowestBidderId, lowestBidderName,
+  deliveryBoyId, deliveryBoyName,
+  boyLat, boyLng, isOfflineTracking, fakeSpeed, trackingUpdatedAt,
+  delayReason, delayTime, delayUpdatedAt, rating, ratedAt,
+  createdAt, acceptedAt, assignedAt, pickedUpAt, deliveredAt, prepTimeMinutes
+}
+```
+
+অন্যান্য কালেকশন
+
+· parties: { name, phone, address, gst, createdAt }
+· inventory_stock: { productName, warehouse, rack, distance, side, quantity, partyId, updatedAt }
+· dispatch_requests: { stockId, productName, pickedQty, requestedBy, requestedByName, status, createdAt }
+· categories: { name, createdAt, addedBy }
+· category_requests: { categoryName, shopId, shopName, status, createdAt }
+· product_requests: { name, category, image, shopId, shopName, status, createdAt }
+· gifts: { name, image, createdAt }
+· ads: { type, url, text, targetRole, targetPincode, targetPhone, createdAt }
+· pos_sales: { shopId, shopName, items, totalAmount, paymentMethod, customerName, customerPhone, customerAddress, saleDate }
+· system_settings/global_config: { commission, khataFee, premiumFee, verifiedFee, standaloneFee, delivery: { baseCharge, perKmCharge, perKgCharge, urgentCharge, isGlobalFree }, updatedAt }
 
 ---
 
-## 🗺️ Map Integration
-*   Uses `Leaflet.js` + `OpenStreetMap` (Free).
-*   **Customer Address:** Interactive map for pinning addresses.
-*   **Manager Dashboard:** Live tracking of shops (`🏪`) and delivery boys (`🛵`).
-*   **Customer Live Tracking:** Shows the delivery boy moving towards the customer with AI-based offline tracking (simulated speed) if the delivery boy loses network.
+⚙️ মূল ফিচারসমূহ
+
+১. Multi-Role Dashboard (৬টি ভিউ)
+
+সব ভিউ #dlv-view-{role}, mp-hidden ক্লাস দিয়ে লুকানো/দেখানো। setupUIForRole(role, userData) সব হাইড করে সক্রিয় ভিউ দেখায় ও ডেটা লোড করে।
+
+২. Smart Open Market + Distance Filter
+
+· renderCustomerProducts() — products onSnapshot, stock > 0
+· filterCustomerProducts() — সার্চ + ক্যাটাগরি + Haversine দূরত্ব + নাম+ইউনিট গ্রুপিং
+· দূরত্ব স্লাইডার ১–১৫ কিমি (ডিফল্ট ৫)
+· প্রতিটি গ্রুপের সস্তা দোকান প্রথমে
+
+৩. Smart Cart (মাল্টি-ভেন্ডর)
+
+· smartCart[], addToSmartCart(prodId), updateSmartCartUI()
+· ব্র্যান্ড/সাইজ ড্রপডাউন, ভ্যারিয়েন্ট দাম, Extra Charge, Bulk Discount, ওজন, দূরত্ব, ডেলিভারি চার্জ
+· changeCartQty(), removeFromSmartCart(), changeCartVariant()
+
+৪. ডেলিভারি চার্জ
+
+```js
+normalCharge = baseCharge + (distance - 2) * perKmCharge + (weight/1000) * perKgCharge
+urgent  → normalCharge + urgentCharge
+sameday → isFree ? normalCharge / 2 : normalCharge
+nextday → isFree ? 0 : normalCharge / 2
+final   = Math.ceil(finalDeliveryCharge)
+```
+
+isFree = isGlobalFree || isAnyShopFree
+
+৫. Checkout Flow (৩ ধাপ)
+
+1. Smart Cart Modal → 2. Order Confirm Modal → 3. Payment Modal (ওয়ালেট/COD/বাকি)
+   proceedToCartCheckout() → updateConfirmBill() → finalizeOrderAndPay() → finalizeSmartCartOrder()
+
+৬. অর্ডার প্লেসমেন্ট (Smart Split + Merge)
+
+finalizeSmartCartOrder(paymentMethod):
+
+· ওয়ালেট ব্যালেন্স চেক
+· shopId অনুযায়ী গ্রুপিং
+· প্রতি দোকানে pending অর্ডার (pending_shop_accept) থাকলে MERGE, নাহলে NEW
+· ৪-ডিজিট otp + pickupOtp
+· ওয়ালেট হলে ব্যালেন্স কাটা
+
+৭. Shopkeeper Order Management
+
+· loadShopNewOrders() — ৩টি onSnapshot (নতুন/চলমান/হিস্ট্রি)
+· setPrepTime(minutes) — preparing, prepTimeMinutes, acceptedAt
+· markOrderReady(orderId) — bidding, bidEndTime: now + 120000
+· verifyPickupCode(orderId) — pickupOtp মিললে picked_up
+· rejectShopOrder(orderId) — rejected_by_shop
+
+৮. Reverse Auction (Bidding) + Anti-Sniping
+
+· toggleDeliveryStatus() — অনলাইনে bidding/assigned/picked_up onSnapshot
+· placeBid(orderId, bidAmount) — শেষ ১০ সেকেন্ডে হলে bidEndTime = now + 15000
+· autoAssignOrderToWinner(orderId, finalBid) — assigned, deliveryCharge: finalBid
+· ⚠️ রেস কন্ডিশন: শুধু বিজয়ীর ব্রাউজারে কল হয়
+
+৯. Two-Step OTP
+
+· Pickup OTP — verifyPickupCode()
+· Delivery OTP — promptOTP()
+· Force Delivery: OTP ভুলে গেলে Cancel → confirm → delivered
+
+১০. AI Image Search (CLIP + pHash)
+
+· handleSearchImage() → Cropper → saveCroppedImageForSearch()
+· CLIP (Xenova/clip-vit-base-patch32) → 512-dim vector
+· generatePerceptualHash → 64-bit pHash
+· ম্যাচ: pHash diff <= 30 বা CLIP similarity > 0.65
+· ⚠️ renderFilteredProducts ডিফাইন হয়নি → ফলাফল দেখায় না
+
+১১. Live Tracking (Online + Offline AI)
+
+· openTrackModal(orderId) — ম্যাপ + ৩ সেকেন্ড ইন্টারভাল
+· Online: Haversine → ETA (distance / 20 km/h × 60)
+· Offline: OSRM রুট → coveredDistance = speed × time / 3600 → ইন্টারপোলেশন → bearing → SVG বাইক
+· closeTrackModal()
+
+১২. Multi-Route Planner
+
+· openMultiRoutePlanner() — assigned/picked_up অর্ডার → OSRM → পলিলাইন + মার্কার (🛵🏪🏠)
+· সামারি: দূরত্ব, সময়, বাকি দোকান
+
+১৩. POS System
+
+· openPOS() — Html5Qrcode, fps 15
+· loadPOSManualProducts(), onBarcodeScanned(), addToPOSCart()
+· finalizePOSBill(paymentMethod) — pos_sales + WhatsApp বিল (৯১ প্রিফিক্স)
+· ⚠️ POS-এ স্টক কমানো হয় না
+
+১৪. Barcode Generator
+
+· loadBarcodeProducts(), generateBarcodesToPrint() — JsBarcode CODE128
+· buyBarcodePlan() — ₹১০০ → isBarcodeActive: true
+· ⚠️ পুরনো বারকোড ক্লিয়ার করে না
+
+১৫. Bulk Editor
+
+· openBulkEditor(), handleBulkImagesAI(), parseExcelPaste(), handleCSVUpload()
+· saveBulkData() — ImgBB + CLIP + pHash
+· ⚠️ appendBulkRow ডিফাইন হয়নি → Excel/CSV ভাঙা
+
+১৬. Warehouse (warehouse.html)
+
+· স্টক, পার্টি, GST (⚠️ API কাজ করে না), ডেসপ্যাচ অ্যাপ্রুভাল, বাল্ক প্রোডাক্ট
+· ⚠️ CSS ক্লাস ডিফাইন নেই → ভিজ্যুয়ালি ব্রoken
+
+১৭. Category Management
+
+· loadCategoriesForDropdowns(), quickAddCategory(), sendCategorySuggestion()
+· addNewCategoryAdmin(), deleteCategoryAdmin(), editCategoryAdmin()
+· ⚠️ category_requests কোনো অ্যাডমিন ফাংশনে লোড হয় না
+
+১৮. Targeted Ads
+
+· saveAd() — ads কালেকশন
+· loadTopAds() — র‍্যান্ডম অ্যাড
+· ⚠️ টার্গেটিং ফিল্টার নেই
+
+১৯. Premium/Verified Badges
+
+· handleBadgeToggle(), confirmBadgePurchase(), deactivateBadge()
+· ওয়ালেট কাটা → প্রথম admin-এ যোগ → সব প্রোডাক্টে ব্যাজ
+
+২০. System Settings
+
+· loadSystemSettings(), saveSystemSettings()
+· ⚠️ commission কোথাও কাটা হয় না
+
+২১. Wallet & Khata
+
+· processRecharge() (⚠️ ডুপ্লিকেট), openKhataModal(), openShopKhataModal(), receivePayment()
+
+২২. Manager Dashboard
+
+· loadManagerDashboard() — ম্যাপ, ফ্লিট, লাইভ অর্ডার, নোটিফিকেশন
+· highlightManagerTerritories() — Nominatim Polygon/Circle
+· toggleAutoDispatch(), assignClosestDeliveryBoy()
+· ⚠️ status == "ready" কোথাও সেট হয় না → অটো-ডিসপ্যাচ ভাঙা; boy.isOnline সেভ হয় না
+
+২৩. Admin Dashboard
+
+· loadAdminDashboardUI(), loadMasterProducts(), saveMasterProduct()
+· searchPinUsers(), assignPinManager(), changeUserRole()
+· রেভিনিউ ডিসপ্লে (price × 0.01)
+
+২৪. Gift / Scratch Card
+
+· addGiftRow(), saveNewGift()
+· ⚠️ gift-image-input আইডি নেই → ছবি আপলোড ভাঙা
+
+২৫. Offline Mode
+
+· toggleDeliveryLocation(), confirmOfflineMode(), submitDelayReport(), submitOfflineSpeed()
+
+২৬. Rating
+
+· openRatingModal(), setRating(), submitRating()
+· ⚠️ ডাবল ওয়ালেট পেমেন্ট
+
+২৭. B2B / Wholesaler
+
+· saveWholesaleProduct(), openB2BMarket(), addWholesaleToCart()
+
+২৮. Multi-language
+
+· delivery-i18n.js — ১২ ভাষা, ৬টি কী
+· ⚠️ delivery-v2.html-এ t() ব্যবহার হয়নি
 
 ---
 
-## 🔧 Recent Updates (Session Log)
-*   Implemented Phone-as-Email Auth & Role-based Dashboards.
-*   Added Smart Weight/Budget Calculator with Dynamic Pricing.
-*   Implemented Barcode Generation and POS Billing.
-*   Added Manager Dashboard with Live Map Tracking and Auto-Dispatch.
-*   Integrated AI Image Vector generation (CLIP) & Image Search via Cropper.
-*   **v3 Updates:**
-    *   **Multi-Role System:** Added Wholesaler (B2B) role and dashboards.
-    *   **Smart Cart:** Added Brand/Size variant selection and Multi-Vendor order splitting.
-    *   **Advanced Delivery Logic:** Added Global/Shop Free Delivery toggles, Dynamic Delivery Charges, and Urgent/Same-day/Next-day modes.
-    *   **Bidding System:** Added 120s timer, anti-sniping, and instant lowest-bid assignment.
-    *   **Two-Step OTP:** Added Pickup OTP and Delivery OTP.
-    *   **Token System:** Added Flexible Token (₹ or %), Auto-Expiry, and Wallet Refund.
-    *   **Gamification:** Added Locked Scratch Cards, Geo-fenced unlock (via Manager approval), and Gift management.
-    *   **Warehouse System:** Added `warehouse.html` for Inventory, Rack/Location management, GST Auto-fill via API, and Dispatch Approvals.
-    *   **Targeted Ads:** Admin can target ads based on Role, Pincode, and Phone number.
-    *   **Product Requests:** Shopkeepers can suggest new products to Admin.
-    *   **Event Listeners:** Added Live Tracking, Delay Reports, and Offline mode for Delivery Boys.
+🐞 জানা বাগ (গুরুত্ব অনুযায়ী)
+
+🔴 উচ্চ
+
+1. sendPasswordResetEmail import নেই → Forgot Password ভাঙা
+2. renderFilteredProducts ডিফাইন নেই → AI সার্চ ভাঙা
+3. appendBulkRow ডিফাইন নেই → Excel/CSV ভাঙা
+4. gift-image-input আইডি নেই → গিফট ছবি ভাঙা
+5. ডাবল ওয়ালেট পেমেন্ট (submitRating + updateWalletsOnDelivery)
+6. processRecharge ডুপ্লিকেট → সবসময় ₹৫০০
+7. Auto Dispatch ভাঙা (ready স্ট্যাটাস সেট হয় না)
+8. boy.isOnline Firestore-এ সেভ হয় না
+9. loadTopAds-এ টার্গেটিং নেই
+10. saveCustomProduct-এ AI ভেক্টর ভাঙা (transformersPipeline নেই)
+11. initAutoDispatch() কল হয় না
+12. loadBarcodePlanStatus() কল হয় না
+
+🟠 মাঝারি
+
+13. #shop-new-orders-list ডুপ্লিকেট
+14. ডুপ্লিকেট ছবি আপলোড
+15. loadAdminCategoryRequests product_requests লোড করে
+16. POS-এ স্টক কমে না
+17. বারকোড গ্রিড ক্লিয়ার হয় না
+18. onSnapshot লিসেনার লিক (৬+ জায়গায়)
+19. shopTimerInterval ভেরিয়েবল ভিন্ন
+20. saveBulkData-এ event.target
+21. confirmOfflineMode ডুপ্লিকেট
+22. autoAssignOrderToWinner রেস কন্ডিশন
+23. deliveryMode.toUpperCase() ক্র্যাশ (সিঙ্গেল অর্ডার)
+24. assignClosestDeliveryBoy হার্ডকোডেড চার্জ
+25. processReferralReward শুধু Force Delivery-তে
+
+🟡 নিম্ন / ডিজাইন
+
+26. commission কাটা হয় না
+27. মাস্টার প্রোডাক্টে দাম/স্টক অসামঞ্জস্য
+28. pHash শুধু master_products-এ
+29. CSV split(',') ভাঙে
+30. addWholesaleToCart-এ lat/lng 0
+31. Nominatim রেট লিমিট
+32. অ্যাডমিন কমিশন ওয়ালেটে যোগ হয় না
+33. প্রথম admin-ই টাকা পায়
+34. lat/lng 0 হলে Google Maps ভুল
+35. ep-category একক অপশন
+36. barcodePlanExpiry অটো-চেক নেই
+37. freeDelivery সিঙ্ক
+38. i18n অসম্পূর্ণ
+39. warehouse.html CSS অনুপস্থিত
+40. GST API কাজ করে না
 
 ---
 
-## 🚀 How to Deploy
-1. Clone the repository.
-2. Update `firebase-config-beta.js` with your Firebase project credentials.
-3. Update the ImgBB API Key in `delivery-v2.html` and `warehouse.html`.
-4. Ensure `warehouse.html` is in the same directory as `delivery-v2.html`.
-5. Push to GitHub and enable GitHub Pages.
+🔥 Firebase Composite Indexes
+
+Collection Fields
+orders customerId ↑, createdAt ↓
+orders shopId ↑, status ↑
+orders shopPinCode ↑, status ↑
+orders deliveryBoyId ↑, status ↑
+orders status ↑, createdAt ↓
+orders customerId ↑, paymentStatus ↑
+orders shopId ↑, paymentStatus ↑
+products shopId ↑, productType ↑
+products productType ↑
+products category ↑
+ads createdAt ↓
+product_requests createdAt ↓
+product_requests status ↑
+users role ↑
+users role ↑, pinCode ↑
+
+---
+
+🔐 Firestore Security Rules (প্রস্তাবিত)
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function role() { return userDoc().role; }
+    function uid() { return request.auth.uid; }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (uid() == userId || role() == 'admin');
+    }
+    match /master_products/{id} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && role() == 'admin';
+    }
+    match /products/{id} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (role() in ['shopkeeper','wholesaler','admin']);
+      allow update, delete: if isSignedIn() && (resource.data.shopId == uid() || role() == 'admin');
+    }
+    match /orders/{id} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == uid() ||
+        resource.data.shopId == uid() ||
+        resource.data.deliveryBoyId == uid() ||
+        role() in ['admin','manager']
+      );
+      allow create: if isSignedIn() && role() == 'customer';
+      allow update: if isSignedIn() && (
+        resource.data.customerId == uid() ||
+        resource.data.shopId == uid() ||
+        resource.data.deliveryBoyId == uid() ||
+        role() in ['admin','manager']
+      );
+    }
+    match /categories/{id} { allow read: if isSignedIn(); allow write: if isSignedIn() && role() == 'admin'; }
+    match /gifts/{id} { allow read: if isSignedIn(); allow write: if isSignedIn() && role() == 'admin'; }
+    match /ads/{id} { allow read: if isSignedIn(); allow write: if isSignedIn() && role() == 'admin'; }
+    match /system_settings/{id} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && role() == 'admin';
+    }
+    match /{document=**} { allow read, write: if isSignedIn(); }
+  }
+}
+```
+
+---
+
+🚀 নতুন ডেভেলপারের ধাপে ধাপে গাইড
+
+1. GitHub Pages চালু করুন (Settings → Pages → main)
+2. Firebase Project → Web App → config কপি
+3. Firebase Auth → Email/Password চালু
+4. Firestore Database তৈরি
+5. উপরের Indexes তৈরি
+6. delivery-v2.html ও warehouse.html-এ firebaseConfig + IMGBB_API_KEY বসান
+7. Firebase Auth-এ অ্যাডমিন অ্যাকাউন্ট তৈরি → users/{uid}-এ role: "admin" ডকুমেন্ট
+8. delivery-v2.html → 🔑 Admin Login
+9. সিস্টেম সেটিংস → কমিশন, ফি, ডেলিভারি চার্জ সেভ
+10. ক্যাটাগরি যোগ
+11. মাস্টার প্রোডাক্ট যোগ (AI ভেক্টর অটো)
+12. ম্যানেজার অ্যাসাইন (পিনকোড)
+13. ইনভাইট লিংক শেয়ার (?role=...)
+14. দোকানদার প্রোডাক্ট যোগ
+15. ওয়্যারহাউজ (warehouse.html)
+16. কাস্টমার অর্ডার → দোকানদার অ্যাকসেপ্ট → বিডিং → ডেলিভারি → OTP → Delivered
+
+---
+
+🧪 পরীক্ষার চেকলিস্ট
+
+☐ অ্যাডমিন লগইন → #dlv-view-admin
+☐ ফোন-as-ইমেইল লগইন (সব রোল)
+☐ রেজিস্ট্রেশন (প্রতিটি রোল) + ম্যাপ লোকেশন
+☐ মাস্টার প্রোডাক্ট → CLIP + pHash
+☐ দোকানদার প্রোডাক্ট → ভ্যারিয়েন্ট/ডিসকাউন্ট/গিফট
+☐ কাস্টমার ব্রাউজ → দূরত্ব ফিল্টার
+☐ Fuse.js টেক্সট সার্চ
+☐ AI ইমেজ সার্চ (⚠️ বাগ)
+☐ Smart Cart → ভ্যারিয়েন্ট → দাম
+☐ চেকআউট ৩ ধাপ → অর্ডার
+☐ মাল্টি-শপ → বিভক্ত/মার্জ
+☐ দোকানদার → প্রস্তুত → বিডিং
+☐ ডেলিভারি বয় বিড → Anti-Sniping → অ্যাসাইন
+☐ পিকআপ OTP → ডেলিভারি OTP → Delivered
+☐ Force Delivery + রেফারেল
+☐ লাইভ ট্র্যাকিং (online/offline)
+☐ মাল্টি-রুট প্ল্যানার
+☐ POS → স্ক্যান → বিল → WhatsApp
+☐ বারকোড প্রিন্ট
+☐ Bulk Editor (⚠️ Excel/CSV বাগ)
+☐ ওয়্যারহাউজ
+☐ ক্যাটাগরি / প্রোডাক্ট রিকোয়েস্ট
+☐ ব্যাজ / বারকোড প্ল্যান / Standalone
+☐ সিস্টেম সেটিংস / গ্লোবাল ফ্রি ডেলিভারি
+☐ রেফারেল
+☐ ম্যানেজার ড্যাশবোর্ড / টেরিটরি
+☐ অটো-ডিসপ্যাচ (⚠️ বাগ)
+☐ খাতা / রেটিং (⚠️ ডাবল পেমেন্ট)
+☐ অ্যাড (⚠️ টার্গেটিং বাগ)
+☐ i18n (⚠️ অসম্পূর্ণ)
+
+---
+
+⚠️ সিকিউরিটি নোট
+
+1. IMGBB_API_KEY হার্ডকোডেড — পাবলিক রিপোতে যে কেউ ব্যবহার করতে পারে। রিস্টার্ট করুন।
+2. DUMMY_PASSWORD = "Delivery@123" — সব ফোন-as-ইমেইল ইউজারের একই পাসওয়ার্ড। ফোন নম্বর জানলে যে কেউ লগইন করতে পারবে! গুরুত্বপূর্ণ ঝুঁকি। OTP/কাস্টম টোকেনে মাইগ্রেট করুন।
+3. কোনো ডিভাইস বাইন্ডিং নেই — একাধিক ডিভাইসে লগইন সম্ভব। Passkey/ফিঙ্গারপ্রিন্ট যোগ করুন।
+4. Security Rules কঠোর করুন — উপরের প্রস্তাব দেখুন।
+5. GST API — api.gstin.in ফ্রি নয়; লাইসেন্সকৃত API ব্যবহার করুন।
+6. OSRM/Nominatim — ফ্রি, রেট লিমিটেড; প্রোডাকশনে নিজস্ব ইনস্ট্যান্স।
+
+---
+
+🔧 উন্নতির সুপারিশ
+
+তাৎক্ষণিক
+
+☐ ১২টি উচ্চ-গুরুত্ব বাগ ফিক্স (উপরের তালিকা)
+☐ onSnapshot লিসেনার unsubscribe
+☐ ডুপ্লিকেট ফাংশন/আইডি পরিষ্কার
+
+স্বল্পমেয়াদি
+
+☐ i18n সম্পূর্ণ + t() প্রয়োগ
+☐ warehouse.html CSS/SDK মাইগ্রেশন
+☐ কমিশন আসলে কাটা
+☐ Scratch Card সম্পূর্ণ
+☐ AI ভেক্টর ফরম্যাট একীভূত
+
+দীর্ঘমেয়াদি
+
+☐ Security Rules কঠোর
+☐ OTP/টোকেন লগইন
+☐ ডিভাইস ফিঙ্গারপ্রিন্ট + Passkey
+☐ delivery-v2.html মডুলারে ভাগ
+☐ CSS আলাদা
+☐ Unit + E2E টেস্ট
+☐ FCM পুশ
+☐ WhatsApp Business API
+☐ পেমেন্ট গেটওয়ে
+☐ Error monitoring (Sentry)
+
+---
+
+🗺️ ভবিষ্যৎ রোডম্যাপ
+
+☐ Scratch Card (Canvas reveal)
+☐ WebRTC masked calling
+☐ Token/Advance + Auto-refund
+☐ Subscription plans UI
+☐ Multi-language সম্পূর্ণ
+☐ PWA (Service Worker + IndexedDB)
+☐ অ্যানালিটিক্স ড্যাশবোর্ড
+☐ CSV এক্সপোর্ট
+☐ FCM নোটিফিকেশন
+☐ AI রেকমেন্ডেশন
+☐ B2B GST ইনভয়েস
+☐ ডেলিভারি ইনসেনটিভ
+
+---
+
+📄 লাইসেন্স
+
+ব্যক্তিগত/ছোট ব্যবসায়িক ব্যবহারের জন্য উন্মুক্ত। পুনঃবিতরণ বা বাণিজ্যিক ব্যবহারের আগে নিজ দায়িত্বে যাচাই করুন।
+
+---
+
+🙏 কৃতজ্ঞতা
+
+Firebase, Leaflet, OpenStreetMap, ArcGIS, OSRM, Nominatim, ImgBB, Cropper.js, JsBarcode, html5-qrcode, qrcodejs, Fuse.js, @xenova/transformers
+
+```
+
+---
+
+এই একটাই ফাইল কপি করে `README.md`-তে পেস্ট করলেই সব কিছু বোঝা যাবে। আর কোনো অতিরিক্ত ব্যাখ্যা লাগবে না।
