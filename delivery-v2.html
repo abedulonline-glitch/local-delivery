@@ -5231,22 +5231,6 @@ window.saveShopProduct = async function() {
     document.getElementById('dlv-set-price-modal').classList.add('active');
   };
 
-   // 🚀 ডিসকাউন্ট লেয়ার রো তৈরি করার ফাংশন
- // window.addDiscountTierRow = function(qty = '', pct = '') {
-    //const container = document.getElementById('sp-discount-tiers-container');
-  //  const rowId = 'tier-' + Date.now() + Math.floor(Math.random() * 100);
-    
-  //  const rowHtml = `
-    //  <div id="${rowId}" style="display:flex; gap:5px; margin-bottom:5px; align-items:center;">
-       // <input type="number" placeholder="যেমন: 10" class="tier-qty" style="flex:1; padding:4px; border:1px solid #ccc; border-radius:4px; font-size:11px;" value="${qty}">
-      //  <span style="font-size:10px;">পরিমাণ</span>
-       // <input type="number" placeholder="যেমন: 2" class="tier-pct" style="flex:1; padding:4px; border:1px solid #ccc; border-radius:4px; font-size:11px;" value="${pct}">
-      //  <span style="font-size:10px;">% ছাড়</span>
-      //  <button type="button" onclick="document.getElementById('${rowId}').remove()" style="background:none; border:none; color:red; cursor:pointer; font-size:16px;">&times;</button>
-    //  </div>
-  //  `;
-  //  container.insertAdjacentHTML('beforeend', rowHtml);
-//  };
 
   // 🚀 এডিট করার সময় পুরোনো ডিসকাউন্ট লেয়ার লোড করা
   window.loadDiscountTiers = function(tiers) {
