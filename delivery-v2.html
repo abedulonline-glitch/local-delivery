@@ -810,13 +810,7 @@
     <div id="shop-new-orders-list"><div style="text-align: center; color: #999; font-size: 13px;">লোড হচ্ছে...</div></div>
   </div>
 
-       <!-- নতুন অর্ডার (পেন্ডিং) -->
-      <div class="mp-card" style="border-left: 4px solid var(--mp-danger);">
-        <h3>🔔 নতুন অর্ডার (পেন্ডিং)</h3>
-        <div id="shop-new-orders-list"><div style="text-align: center; color: #999; font-size: 13px;">লোড হচ্ছে...</div></div>
-      </div>
-
-      <!-- চলমান অর্ডার (Preparing) -->
+    <!-- চলমান অর্ডার (Preparing) -->
       <div class="mp-card" style="border-left: 4px solid var(--mp-warning);">
         <h3>⏳ প্রস্তুত হচ্ছে / চলমান অর্ডার</h3>
         <div id="shop-preparing-orders-list"><div style="text-align: center; color: #999; font-size: 13px;">লোড হচ্ছে...</div></div>
@@ -2464,8 +2458,8 @@ async function generatePerceptualHash(imageUrl) {
 
     try {
       // ১. ছবি থাকলে ImgBB-তে আপলোড (ঐচ্ছিক)
-      // ১. ছবি আপলোড (যদি ছবি দেওয়া থাকে)
-const fileInput = document.getElementById('reg-profile-pic-file'); // 🚀 আইডি ঠিক করা হলো
+
+const fileInput = document.getElementById('reg-profile-pic-file');
 if (fileInput && fileInput.files && fileInput.files.length > 0) {
   const formData = new FormData();
   formData.append("image", fileInput.files[0]);
@@ -2473,13 +2467,6 @@ if (fileInput && fileInput.files && fileInput.files.length > 0) {
   const imgData = await imgRes.json();
   if (imgData.success) regProfilePicUrl = imgData.data.url;
 }
-      if (fileInput.files.length > 0) {
-        const formData = new FormData();
-        formData.append("image", fileInput.files[0]);
-        const imgRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
-        const imgData = await imgRes.json();
-        if (imgData.success) regProfilePicUrl = imgData.data.url;
-      }
 
       // ২. অ্যাকাউন্ট তৈরি (ইমেইল ও ফিক্সড পাসওয়ার্ড দিয়ে)
       const userCredential = await createUserWithEmailAndPassword(auth, fakeEmail, DUMMY_PASSWORD);
@@ -2757,36 +2744,41 @@ let customerLat = 22.5726;
 let customerLng = 88.3639;
 let currentCategory = 'all'; // 🚀 এই লাইনটি যোগ করুন (যদি আগে না থাকে)
 
-  function renderCustomerProducts() {
-    const grid = document.getElementById('cst-product-grid');
-    if (!grid) return;
+let customerProductsUnsub = null; // 🚀 গ্লোবাল লিসেনার ভেরিয়েবল
 
-    // কাস্টমারের লোকেশন নিশ্চিতভাবে নাম্বার হিসেবে নেওয়া
-    if (globalUserData && globalUserData.lat && globalUserData.lng) {
-      customerLat = parseFloat(globalUserData.lat) || 22.5726; 
-      customerLng = parseFloat(globalUserData.lng) || 88.3639;
-    } else {
-      customerLat = 22.5726; 
-      customerLng = 88.3639;
-    }
+function renderCustomerProducts() {
+  const grid = document.getElementById('cst-product-grid');
+  if (!grid) return;
 
-    onSnapshot(collection(db, "products"), (snapshot) => {
-      allRawProducts = [];
-      snapshot.forEach(docSnap => {
-        const prod = docSnap.data();
-        // স্টক ০ এর বেশি হলে তবেই দেখাবে
-        if(prod.stock > 0) { 
-          prod.shopLat = parseFloat(prod.shopLat);
-          prod.shopLng = parseFloat(prod.shopLng);
-          allRawProducts.push({ id: docSnap.id, ...prod });
-        }
-      });
-      
-      // 🚀 ডেটা লোড হওয়ার পর সার্চ ও ফিল্টার একবারই কল হবে
-      if (typeof initFuseSearch === 'function') initFuseSearch(); 
-      filterCustomerProducts(); 
-    });
+  // কাস্টমারের লোকেশন নিশ্চিতভাবে নাম্বার হিসেবে নেওয়া
+  if (globalUserData && globalUserData.lat && globalUserData.lng) {
+    customerLat = parseFloat(globalUserData.lat) || 22.5726;
+    customerLng = parseFloat(globalUserData.lng) || 88.3639;
+  } else {
+    customerLat = 22.5726;
+    customerLng = 88.3639;
   }
+
+  // 🚀 FIX: পুরনো লিসেনার unsubscribe করুন (মেমরি লিক রোধ)
+  if (customerProductsUnsub) customerProductsUnsub();
+
+  customerProductsUnsub = onSnapshot(collection(db, "products"), (snapshot) => {
+    allRawProducts = [];
+    snapshot.forEach(docSnap => {
+      const prod = docSnap.data();
+      // স্টক ০ এর বেশি হলে তবেই দেখাবে
+      if (prod.stock > 0) {
+        prod.shopLat = parseFloat(prod.shopLat);
+        prod.shopLng = parseFloat(prod.shopLng);
+        allRawProducts.push({ id: docSnap.id, ...prod });
+      }
+    });
+
+    // 🚀 ডেটা লোড হওয়ার পর সার্চ ও ফিল্টার একবারই কল হবে
+    if (typeof initFuseSearch === 'function') initFuseSearch();
+    filterCustomerProducts();
+  });
+}
 
   // দূরত্ব স্লাইডার আপডেট
   window.updateDistanceRange = function(val) {
@@ -3917,64 +3909,66 @@ function setupUIForRole(role, userData) {
   // SHOPKEEPER FUNCTIONS
   // ============================================================
   // ৩. মোড অনুযায়ী প্রোডাক্ট লিস্ট রেন্ডার
-  function renderShopProducts() {
-    const list = document.getElementById('shop-product-list');
-    if (!list) return;
-    
-    // টগল বাটনগুলোর স্টেট সেট করা
-    const standaloneToggle = document.getElementById('toggle-standalone');
-    const selfDeliveryToggle = document.getElementById('toggle-self-delivery');
-    
-    if (standaloneToggle) standaloneToggle.checked = globalUserData.isStandalone || false;
-    if (selfDeliveryToggle) selfDeliveryToggle.checked = globalUserData.selfDeliveryOnly || false;
+let shopProductsUnsub = null; // 🚀 গ্লোবাল লিসেনার ভেরিয়েবল
 
-    // 🚀 অ্যাডমিনের গ্লোবাল ফ্রি ডেলিভারি চেক করে নোটিশ দেখানো (এখানেই বসানো হলো)
-    if (globalSettings && globalSettings.delivery && globalSettings.delivery.isGlobalFree) {
-      const notice = document.getElementById('global-free-notice');
-      if(notice) notice.classList.remove('mp-hidden');
-    } else {
-      const notice = document.getElementById('global-free-notice');
-      if(notice) notice.classList.add('mp-hidden');
-    }
+function renderShopProducts() {
+  const list = document.getElementById('shop-product-list');
+  if (!list) return;
 
-    // প্রোডাক্ট লিস্ট রেন্ডার করা
-    const q = query(collection(db, "products"), where("shopId", "==", currentUser.uid));
-    onSnapshot(q, (snapshot) => {
-      if (snapshot.empty) {
-        list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px; padding: 20px;">কোনো প্রোডাক্ট নেই। নতুন যোগ করুন।</div>';
-        return;
-      }
-      list.innerHTML = '';
-      snapshot.forEach((docSnap) => {
-        const prod = docSnap.data();
-        
-        // 🚀 FIX: ইউনিট এবং বেস ওজনের স্মার্ট ফলব্যাক (undefined দূর করার জন্য)
-        const displayUnit = prod.unit || prod.baseUnit || 'pcs';
-        // যদি দামের পাশে দেখানোর জন্য বেস ওজন দরকার হয়:
-        const displayBaseWeight = prod.baseWeight || 1; 
-        
-        // স্টক ডিসপ্লে টেক্সট
-        const stockUnit = prod.stockUnit || displayUnit;
-        const stockDisplay = `${prod.stock} ${stockUnit}`;
+  // টগল বাটনগুলোর স্টেট সেট করা
+  const standaloneToggle = document.getElementById('toggle-standalone');
+  const selfDeliveryToggle = document.getElementById('toggle-self-delivery');
 
-        list.innerHTML += `
-          <div class="shop-prod-item">
-            <div class="prod-img-thumb">${prod.image ? `<img src="${prod.image}" style="width:100%; height:100%; border-radius:8px; object-fit:cover;">` : '📦'}</div>
-            <div class="prod-details">
-              <div class="prod-title">${prod.name} ${prod.isStandalone ? '<span style="font-size:10px; color:#7b1fa2;">(নিজস্ব)</span>' : ''}</div>
-              <!-- 🚀 এখানে undefined এর বদলে আসল ইউনিট ও ওজন দেখাবে -->
-              <div class="prod-price">₹${prod.price} / ${displayBaseWeight}${displayUnit}</div>
-              <div class="prod-stock">স্টক: ${stockDisplay}</div>
-            </div>
-            <!-- প্রিন্ট বাটন -->
-            <button onclick="quickPrintBarcode('${docSnap.id}')" style="background:#e8f0fe; color:var(--mp-primary); border:none; border-radius:6px; padding:8px 10px; font-size:16px; cursor:pointer; margin-left: auto;" title="বারকোড প্রিন্ট করুন">
-              🏷️
-            </button>
-          </div>
-        `;
-      });
-    });
+  if (standaloneToggle) standaloneToggle.checked = globalUserData.isStandalone || false;
+  if (selfDeliveryToggle) selfDeliveryToggle.checked = globalUserData.selfDeliveryOnly || false;
+
+  // 🚀 অ্যাডমিনের গ্লোবাল ফ্রি ডেলিভারি চেক করে নোটিশ দেখানো
+  if (globalSettings && globalSettings.delivery && globalSettings.delivery.isGlobalFree) {
+    const notice = document.getElementById('global-free-notice');
+    if (notice) notice.classList.remove('mp-hidden');
+  } else {
+    const notice = document.getElementById('global-free-notice');
+    if (notice) notice.classList.add('mp-hidden');
   }
+
+  // 🚀 FIX: পুরনো লিসেনার unsubscribe করুন (মেমরি লিক রোধ)
+  if (shopProductsUnsub) shopProductsUnsub();
+
+  // প্রোডাক্ট লিস্ট রেন্ডার করা
+  const q = query(collection(db, "products"), where("shopId", "==", currentUser.uid));
+  shopProductsUnsub = onSnapshot(q, (snapshot) => {
+    if (snapshot.empty) {
+      list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px; padding: 20px;">কোনো প্রোডাক্ট নেই। নতুন যোগ করুন।</div>';
+      return;
+    }
+    list.innerHTML = '';
+    snapshot.forEach((docSnap) => {
+      const prod = docSnap.data();
+
+      // 🚀 FIX: ইউনিট এবং বেস ওজনের স্মার্ট ফলব্যাক
+      const displayUnit = prod.unit || prod.baseUnit || 'pcs';
+      const displayBaseWeight = prod.baseWeight || 1;
+
+      // স্টক ডিসপ্লে টেক্সট
+      const stockUnit = prod.stockUnit || displayUnit;
+      const stockDisplay = `${prod.stock} ${stockUnit}`;
+
+      list.innerHTML += `
+        <div class="shop-prod-item">
+          <div class="prod-img-thumb">${prod.image ? `<img src="${prod.image}" style="width:100%; height:100%; border-radius:8px; object-fit:cover;">` : '📦'}</div>
+          <div class="prod-details">
+            <div class="prod-title">${prod.name} ${prod.isStandalone ? '<span style="font-size:10px; color:#7b1fa2;">(নিজস্ব)</span>' : ''}</div>
+            <div class="prod-price">₹${prod.price} / ${displayBaseWeight}${displayUnit}</div>
+            <div class="prod-stock">স্টক: ${stockDisplay}</div>
+          </div>
+          <button onclick="quickPrintBarcode('${docSnap.id}')" style="background:#e8f0fe; color:var(--mp-primary); border:none; border-radius:6px; padding:8px 10px; font-size:16px; cursor:pointer; margin-left: auto;" title="বারকোড প্রিন্ট করুন">
+            🏷️
+          </button>
+        </div>
+      `;
+    });
+  });
+}
 
   async function loadShopTotalDue() {
     try {
@@ -3988,41 +3982,97 @@ function setupUIForRole(role, userData) {
   }
 
   // ==================== SHOPKEEPER ORDER MANAGEMENT (LIVE) ====================
-  let shopTimerInterval = null;
 
-  window.loadShopNewOrders = function() {
-    const list = document.getElementById('shop-new-orders-list');
-    const preparingList = document.getElementById('shop-preparing-orders-list'); 
-    const historyList = document.getElementById('shop-history-orders-list'); 
-    if (!list) return;
+  // 🚀 FIX: তিনটি লিসেনারের জন্য গ্লোবাল ভেরিয়েবল
+// 🚀 FIX: let shopTimerInterval = null; মুছে ফেলা হয়েছে
+// টাইমারের জন্য সরাসরি window.shopTimerInterval ব্যবহার হবে
 
-    // 🚀 হেল্পার ফাংশন: দাম ঠিকভাবে ক্যালকুলেট করার জন্য
-    function calculateOrderTotal(order) {
+// 🚀 FIX: তিনটি লিসেনারের জন্য গ্লোবাল ভেরিয়েবল
+let shopNewOrdersUnsub = null;
+let shopPreparingOrdersUnsub = null;
+let shopHistoryOrdersUnsub = null;
+
+window.loadShopNewOrders = function() {
+  const list = document.getElementById('shop-new-orders-list');
+  const preparingList = document.getElementById('shop-preparing-orders-list');
+  const historyList = document.getElementById('shop-history-orders-list');
+  if (!list) return;
+
+  // 🚀 হেল্পার ফাংশন: দাম ঠিকভাবে ক্যালকুলেট করার জন্য
+  function calculateOrderTotal(order) {
     let total = 0;
-    console.log("🔍 Checking Order Data:", order); // 🚀 ডিবাগ করার জন্য
-
     if (order.items && Array.isArray(order.items) && order.items.length > 0) {
-        order.items.forEach(item => {
-            // 🚀 যদি price না থাকে, তবে basePrice বা totalPrice চেক করবে
-            const price = parseFloat(item.price) || parseFloat(item.basePrice) || parseFloat(item.totalPrice) || 0;
-            const qty = parseFloat(item.qty) || parseFloat(item.quantity) || 1;
-            total += (price * qty);
-        });
-    } 
-    else if (order.price !== undefined && order.price !== null && order.price !== "") {
-        total = parseFloat(order.price) || 0;
-    }
-    else if (order.totalAmount !== undefined && order.totalAmount !== null) {
-        total = parseFloat(order.totalAmount) || 0;
+      order.items.forEach(item => {
+        const price = parseFloat(item.price) || parseFloat(item.basePrice) || parseFloat(item.totalPrice) || 0;
+        const qty = parseFloat(item.qty) || parseFloat(item.quantity) || 1;
+        total += (price * qty);
+      });
+    } else if (order.price !== undefined && order.price !== null && order.price !== "") {
+      total = parseFloat(order.price) || 0;
+    } else if (order.totalAmount !== undefined && order.totalAmount !== null) {
+      total = parseFloat(order.totalAmount) || 0;
     }
     return total;
-}
+  }
 
-    // ১. নতুন অর্ডার লিসেনার
-    const qNew = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "==", "pending_shop_accept"));
-    onSnapshot(qNew, (snap) => {
+  // ১. নতুন অর্ডার লিসেনার
+  const qNew = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "==", "pending_shop_accept"));
+
+  if (shopNewOrdersUnsub) shopNewOrdersUnsub();
+
+  shopNewOrdersUnsub = onSnapshot(qNew, (snap) => {
+    if (snap.empty) {
+      list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">বর্তমানে কোনো নতুন অর্ডার নেই।</div>';
+      return;
+    }
+    let html = '';
+    snap.forEach(docSnap => {
+      const order = docSnap.data();
+      let itemsListHtml = '';
+      let calculatedTotal = calculateOrderTotal(order);
+
+      if (order.items && order.items.length > 0) {
+        order.items.forEach(item => {
+          const itemPrice = (parseFloat(item.price) || 0).toFixed(2);
+          let variantText = (item.selectedBrand && item.selectedBrand !== 'Default' ? item.selectedBrand + ' ' : '') + `(${item.selectedSize || ''}${item.selectedUnit || ''})`;
+          itemsListHtml += `<div style="font-size:12px; margin-bottom:4px; border-bottom:1px dashed #eee; padding-bottom:2px; display:flex; justify-content:space-between;">
+              <span>🔸 ${item.name} ${variantText} <b>x${item.qty}</b></span>
+              <span style="font-weight:bold; color:#555;">₹${itemPrice}</span>
+          </div>`;
+        });
+      }
+
+      html += `
+        <div style="border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+          <div style="display:flex; justify-content:space-between; font-weight:bold; border-bottom: 1px solid #ddd; padding-bottom: 5px; margin-bottom: 8px;">
+            <span style="color: var(--mp-primary);">অর্ডার #${docSnap.id.slice(-4).toUpperCase()}</span>
+            <span style="color: var(--mp-danger); font-size:16px;">মোট: ₹${calculatedTotal.toFixed(2)}</span>
+          </div>
+          <div style="margin-bottom: 10px;">${itemsListHtml}</div>
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:#666; margin-bottom:10px; background: #f8f9fa; padding: 5px; border-radius: 4px;">
+            <span>💳 পেমেন্ট: ${order.paymentMethod ? order.paymentMethod.toUpperCase() : 'COD'}</span>
+            <span>🚀 টাইপ: ${order.deliveryMode ? order.deliveryMode.toUpperCase() : 'SAME DAY'}</span>
+          </div>
+          <div style="display: flex; gap: 5px;">
+            <button class="mp-btn mp-btn-success" style="margin: 0; padding: 8px; flex: 2;" onclick="openPrepTimeModal('${docSnap.id}')">✅ অ্যাকসেপ্ট করুন</button>
+            <button class="mp-btn mp-btn-danger" style="margin: 0; padding: 8px; flex: 1;" onclick="rejectShopOrder('${docSnap.id}')">❌ রিজেক্ট</button>
+          </div>
+        </div>
+      `;
+    });
+    list.innerHTML = html;
+  });
+
+  // ২. চলমান অর্ডার লিসেনার
+  if (preparingList) {
+    const qPreparing = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "in", ["preparing", "bidding", "assigned"]));
+
+    if (shopPreparingOrdersUnsub) shopPreparingOrdersUnsub();
+
+    shopPreparingOrdersUnsub = onSnapshot(qPreparing, (snap) => {
       if (snap.empty) {
-        list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">বর্তমানে কোনো নতুন অর্ডার নেই।</div>';
+        preparingList.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">বর্তমানে কোনো চলমান অর্ডার নেই।</div>';
+        if (window.shopTimerInterval) { clearInterval(window.shopTimerInterval); window.shopTimerInterval = null; }
         return;
       }
       let html = '';
@@ -4030,155 +4080,113 @@ function setupUIForRole(role, userData) {
         const order = docSnap.data();
         let itemsListHtml = '';
         let calculatedTotal = calculateOrderTotal(order);
-        
+
         if (order.items && order.items.length > 0) {
-            order.items.forEach(item => {
-                const itemPrice = (parseFloat(item.price) || 0).toFixed(2);
-                let variantText = (item.selectedBrand && item.selectedBrand !== 'Default' ? item.selectedBrand + ' ' : '') + `(${item.selectedSize || ''}${item.selectedUnit || ''})`;
-                itemsListHtml += `<div style="font-size:12px; margin-bottom:4px; border-bottom:1px dashed #eee; padding-bottom:2px; display:flex; justify-content:space-between;">
-                    <span>🔸 ${item.name} ${variantText} <b>x${item.qty}</b></span>
-                    <span style="font-weight:bold; color:#555;">₹${itemPrice}</span>
-                </div>`;
-            });
+          order.items.forEach(item => {
+            const itemPrice = (parseFloat(item.price) || 0).toFixed(2);
+            let variantText = (item.selectedBrand && item.selectedBrand !== 'Default' ? item.selectedBrand + ' ' : '') + `(${item.selectedSize || ''}${item.selectedUnit || ''})`;
+            itemsListHtml += `<div style="font-size:12px; margin-bottom:4px; border-bottom:1px dashed #eee; padding-bottom:2px; display:flex; justify-content:space-between;">
+                <span>🔸 ${item.name} ${variantText} <b>x${item.qty}</b></span>
+                <span style="font-weight:bold; color:#555;">₹${itemPrice}</span>
+            </div>`;
+          });
+        }
+
+        let actionHtml = '';
+        let statusText = '';
+        let trackShopBtn = '';
+
+        if (order.status === 'preparing') {
+          statusText = `<div style="font-size: 16px; font-weight: bold; color: var(--mp-primary);" id="timer-${docSnap.id}">⏳ লোড হচ্ছে...</div>`;
+          actionHtml = `<button class="mp-btn mp-btn-primary" style="width: auto; margin: 0; padding: 8px 15px;" onclick="markOrderReady('${docSnap.id}')">📦 প্যাকিং সম্পন্ন</button>`;
+        } else if (order.status === 'bidding' || order.status === 'assigned') {
+          statusText = `<div style="font-size: 14px; font-weight: bold; color: var(--mp-warning);">⏳ ডেলিভারি বয় খোঁজা হচ্ছে...</div>`;
+
+          if (order.status === 'assigned') {
+            trackShopBtn = `<button class="mp-btn" style="background: #0f9d58; color: white; margin-top: 8px; padding: 8px; font-size: 12px; font-weight: bold; width: 100%;" onclick="openTrackModal('${docSnap.id}')">📍 ডেলিভারি বয় কোথায়? (লাইভ ট্র্যাক)</button>`;
+          }
+
+          actionHtml = `
+            ${trackShopBtn}
+            <div style="display: flex; gap: 5px; align-items: center; margin-top: 10px;">
+              <input type="number" id="shop-pickup-input-${docSnap.id}" class="dlv-input" placeholder="পিকআপ কোড" style="flex: 1; padding: 6px; text-align: center; font-weight: bold; border: 2px solid var(--mp-primary);">
+              <button class="mp-btn mp-btn-success" style="width: auto; margin: 0; padding: 6px 12px; background: #0f9d58;" onclick="verifyPickupCode('${docSnap.id}')">✅ মাল দিন</button>
+            </div>
+          `;
         }
 
         html += `
-          <div style="border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
-            <div style="display:flex; justify-content:space-between; font-weight:bold; border-bottom: 1px solid #ddd; padding-bottom: 5px; margin-bottom: 8px;">
-              <span style="color: var(--mp-primary);">অর্ডার #${docSnap.id.slice(-4).toUpperCase()}</span>
+          <div style="border: 1px solid #ffe082; background: #fffde7; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom: 5px;">
+              <span style="color: #b06000;">অর্ডার #${docSnap.id.slice(-4).toUpperCase()}</span>
               <span style="color: var(--mp-danger); font-size:16px;">মোট: ₹${calculatedTotal.toFixed(2)}</span>
             </div>
-            <div style="margin-bottom: 10px;">${itemsListHtml}</div>
-            <div style="display:flex; justify-content:space-between; font-size:11px; color:#666; margin-bottom:10px; background: #f8f9fa; padding: 5px; border-radius: 4px;">
-                <span>💳 পেমেন্ট: ${order.paymentMethod ? order.paymentMethod.toUpperCase() : 'COD'}</span>
-                <span>🚀 টাইপ: ${order.deliveryMode ? order.deliveryMode.toUpperCase() : 'SAME DAY'}</span>
-            </div>
-            <div style="display: flex; gap: 5px;">
-              <button class="mp-btn mp-btn-success" style="margin: 0; padding: 8px; flex: 2;" onclick="openPrepTimeModal('${docSnap.id}')">✅ অ্যাকসেপ্ট করুন</button>
-              <button class="mp-btn mp-btn-danger" style="margin: 0; padding: 8px; flex: 1;" onclick="rejectShopOrder('${docSnap.id}')">❌ রিজেক্ট</button>
-            </div>
+            <div style="margin-bottom: 10px; background: white; padding: 5px; border-radius: 4px;">${itemsListHtml}</div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">${statusText}</div>
+            ${actionHtml}
           </div>
         `;
       });
-      list.innerHTML = html;
+      preparingList.innerHTML = html;
+
+      if (window.shopTimerInterval) clearInterval(window.shopTimerInterval);
+      window.shopTimerInterval = setInterval(() => {
+        snap.forEach(docSnap => {
+          const order = docSnap.data();
+          if (order.status !== 'preparing') return;
+          const acceptedAt = order.acceptedAt ? order.acceptedAt.toMillis() : Date.now();
+          const prepMinutes = order.prepTimeMinutes || 10;
+          const targetTime = acceptedAt + (prepMinutes * 60 * 1000);
+          const diff = targetTime - Date.now();
+          const timerEl = document.getElementById(`timer-${docSnap.id}`);
+          if (timerEl) {
+            if (diff <= 0) {
+              timerEl.innerHTML = `✅ রেডি!`;
+              timerEl.style.color = `var(--mp-success)`;
+            } else {
+              const mins = Math.floor(diff / 60000);
+              const secs = Math.floor((diff % 60000) / 1000);
+              timerEl.innerHTML = `⏳ ${mins}:${secs.toString().padStart(2, '0')} বাকি`;
+              timerEl.style.color = `var(--mp-warning)`;
+            }
+          }
+        });
+      }, 1000);
     });
+  }
 
-    // ২. চলমান অর্ডার লিসেনার
-    if(preparingList) {
-        const qPreparing = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "in", ["preparing", "bidding", "assigned"]));
-        
-        onSnapshot(qPreparing, (snap) => {
-          if (snap.empty) {
-            preparingList.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">বর্তমানে কোনো চলমান অর্ডার নেই।</div>';
-            return;
-          }
-          let html = '';
-          snap.forEach(docSnap => {
-            const order = docSnap.data();
-            
-            let itemsListHtml = '';
-            let calculatedTotal = calculateOrderTotal(order);
-            
-            if (order.items && order.items.length > 0) {
-                order.items.forEach(item => {
-                    const itemPrice = (parseFloat(item.price) || 0).toFixed(2);
-                    let variantText = (item.selectedBrand && item.selectedBrand !== 'Default' ? item.selectedBrand + ' ' : '') + `(${item.selectedSize || ''}${item.selectedUnit || ''})`;
-                    itemsListHtml += `<div style="font-size:12px; margin-bottom:4px; border-bottom:1px dashed #eee; padding-bottom:2px; display:flex; justify-content:space-between;">
-                        <span>🔸 ${item.name} ${variantText} <b>x${item.qty}</b></span>
-                        <span style="font-weight:bold; color:#555;">₹${itemPrice}</span>
-                    </div>`;
-                });
-            }
+  // ৩. হিস্ট্রি লিসেনার
+  if (historyList) {
+    const qHistory = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "in", ["picked_up", "delivered"]));
 
-            let actionHtml = '';
-            let statusText = '';
-            let trackShopBtn = ''; 
+    if (shopHistoryOrdersUnsub) shopHistoryOrdersUnsub();
 
-            if (order.status === 'preparing') {
-                statusText = `<div style="font-size: 16px; font-weight: bold; color: var(--mp-primary);" id="timer-${docSnap.id}">⏳ লোড হচ্ছে...</div>`;
-                actionHtml = `<button class="mp-btn mp-btn-primary" style="width: auto; margin: 0; padding: 8px 15px;" onclick="markOrderReady('${docSnap.id}')">📦 প্যাকিং সম্পন্ন</button>`;
-            } else if (order.status === 'bidding' || order.status === 'assigned') {
-                statusText = `<div style="font-size: 14px; font-weight: bold; color: var(--mp-warning);">⏳ ডেলিভারি বয় খোঁজা হচ্ছে...</div>`;
-                
-                if (order.status === 'assigned') {
-                    trackShopBtn = `<button class="mp-btn" style="background: #0f9d58; color: white; margin-top: 8px; padding: 8px; font-size: 12px; font-weight: bold; width: 100%;" onclick="openTrackModal('${docSnap.id}')">📍 ডেলিভারি বয় কোথায়? (লাইভ ট্র্যাক)</button>`;
-                }
+    shopHistoryOrdersUnsub = onSnapshot(qHistory, (snap) => {
+      if (snap.empty) {
+        historyList.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো হিস্ট্রি নেই।</div>';
+        return;
+      }
+      let html = '';
+      snap.forEach(docSnap => {
+        const order = docSnap.data();
+        let displayPrice = calculateOrderTotal(order);
+        let statusBadge = order.status === 'picked_up'
+          ? '<span style="color:#0f9d58; font-weight:bold;">✅ ডেলিভারি বয়কে দেওয়া হয়েছে</span>'
+          : '<span style="color:#1a73e8; font-weight:bold;">📦 ডেলিভারি সম্পন্ন</span>';
 
-                actionHtml = `
-                  ${trackShopBtn}
-                  <div style="display: flex; gap: 5px; align-items: center; margin-top: 10px;">
-                    <input type="number" id="shop-pickup-input-${docSnap.id}" class="dlv-input" placeholder="পিকআপ কোড" style="flex: 1; padding: 6px; text-align: center; font-weight: bold; border: 2px solid var(--mp-primary);">
-                    <button class="mp-btn mp-btn-success" style="width: auto; margin: 0; padding: 6px 12px; background: #0f9d58;" onclick="verifyPickupCode('${docSnap.id}')">✅ মাল দিন</button>
-                  </div>
-                `;
-            }
-
-            html += `
-              <div style="border: 1px solid #ffe082; background: #fffde7; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
-                <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom: 5px;">
-                  <span style="color: #b06000;">অর্ডার #${docSnap.id.slice(-4).toUpperCase()}</span>
-                  <span style="color: var(--mp-danger); font-size:16px;">মোট: ₹${calculatedTotal.toFixed(2)}</span>
-                </div>
-                <div style="margin-bottom: 10px; background: white; padding: 5px; border-radius: 4px;">${itemsListHtml}</div>
-                <div style="display: flex; justify-content: space-between; align-items: center;">${statusText}</div>
-                ${actionHtml}
-              </div>
-            `;
-          });
-          preparingList.innerHTML = html;
-          
-          // টাইমার লজিক
-          if(window.shopTimerInterval) clearInterval(window.shopTimerInterval);
-          window.shopTimerInterval = setInterval(() => {
-            snap.forEach(docSnap => {
-                const order = docSnap.data();
-                if(order.status !== 'preparing') return;
-                const acceptedAt = order.acceptedAt ? order.acceptedAt.toMillis() : Date.now();
-                const prepMinutes = order.prepTimeMinutes || 10;
-                const targetTime = acceptedAt + (prepMinutes * 60 * 1000);
-                const diff = targetTime - Date.now();
-                const timerEl = document.getElementById(`timer-${docSnap.id}`);
-                if (timerEl) {
-                    if (diff <= 0) { timerEl.innerHTML = `✅ রেডি!`; timerEl.style.color = `var(--mp-success)`; } 
-                    else {
-                        const mins = Math.floor(diff / 60000);
-                        const secs = Math.floor((diff % 60000) / 1000);
-                        timerEl.innerHTML = `⏳ ${mins}:${secs.toString().padStart(2, '0')} বাকি`;
-                        timerEl.style.color = `var(--mp-warning)`;
-                    }
-                }
-            });
-          }, 1000);
-        });
-    }
-
-    // ৩. হিস্ট্রি লিসেনার
-    if(historyList) {
-        const qHistory = query(collection(db, "orders"), where("shopId", "==", currentUser.uid), where("status", "in", ["picked_up", "delivered"]));
-        onSnapshot(qHistory, (snap) => {
-          if (snap.empty) {
-            historyList.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো হিস্ট্রি নেই।</div>';
-            return;
-          }
-          let html = '';
-          snap.forEach(docSnap => {
-            const order = docSnap.data();
-            let displayPrice = calculateOrderTotal(order);
-            let statusBadge = order.status === 'picked_up' ? '<span style="color:#0f9d58; font-weight:bold;">✅ ডেলিভারি বয়কে দেওয়া হয়েছে</span>' : '<span style="color:#1a73e8; font-weight:bold;">📦 ডেলিভারি সম্পন্ন</span>';
-            
-            html += `
-              <div style="border: 1px solid #ccc; border-radius: 8px; padding: 10px; margin-bottom: 8px; background: #f8f9fa;">
-                <div style="display:flex; justify-content:space-between; font-weight:bold; font-size: 12px;">
-                  <span>#${docSnap.id.slice(-4).toUpperCase()}</span>
-                  <span>₹${displayPrice.toFixed(2)}</span>
-                </div>
-                <div style="font-size: 11px; margin-top: 5px;">${statusBadge}</div>
-              </div>
-            `;
-          });
-          historyList.innerHTML = html;
-        });
-    }
+        html += `
+          <div style="border: 1px solid #ccc; border-radius: 8px; padding: 10px; margin-bottom: 8px; background: #f8f9fa;">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; font-size: 12px;">
+              <span>#${docSnap.id.slice(-4).toUpperCase()}</span>
+              <span>₹${displayPrice.toFixed(2)}</span>
+            </div>
+            <div style="font-size: 11px; margin-top: 5px;">${statusBadge}</div>
+          </div>
+        `;
+      });
+      historyList.innerHTML = html;
+    });
+  }
 };
           
    // টাইমার মডাল ওপেন করা
@@ -4607,6 +4615,10 @@ window.toggleShopMapLayer = function() {
   };
   
 // ১. অ্যাডমিনের মাস্টার প্রোডাক্ট লোড করা (স্মার্ট সিঙ্ক ও এডিট বাটনসহ)
+// 🚀 FIX: দুটি নেস্টেড লিসেনারের গ্লোবাল ভেরিয়েবল
+let addProductMyUnsub = null;
+let addProductMasterUnsub = null;
+
 window.openAddProductModal = function() {
   document.getElementById('dlv-catalog-modal').classList.add('active');
   const list = document.getElementById('catalog-list-container');
@@ -4614,32 +4626,38 @@ window.openAddProductModal = function() {
 
   // দোকানদারের নিজের প্রোডাক্টগুলো খোঁজা
   const myProductsQ = query(collection(db, "products"), where("shopId", "==", currentUser.uid));
-  
-  onSnapshot(myProductsQ, (mySnap) => {
+
+  // 🚀 FIX: পুরনো my-products লিসেনার unsubscribe
+  if (addProductMyUnsub) addProductMyUnsub();
+
+  addProductMyUnsub = onSnapshot(myProductsQ, (mySnap) => {
     // দোকানদার আগে থেকে কোন কোন মাস্টার প্রোডাক্ট অ্যাড করেছে, তার ডেটা ম্যাপ
     const myAddedProducts = {};
     mySnap.forEach(d => {
       const p = d.data();
-      if(p.masterProductId) myAddedProducts[p.masterProductId] = { docId: d.id, ...p };
+      if (p.masterProductId) myAddedProducts[p.masterProductId] = { docId: d.id, ...p };
     });
 
+    // 🚀 FIX: পুরনো master-products লিসেনার unsubscribe
+    if (addProductMasterUnsub) addProductMasterUnsub();
+
     // এবার অ্যাডমিনের মাস্টার প্রোডাক্টগুলো লোড করা
-    onSnapshot(collection(db, "master_products"), (masterSnap) => {
-      if(masterSnap.empty) {
+    addProductMasterUnsub = onSnapshot(collection(db, "master_products"), (masterSnap) => {
+      if (masterSnap.empty) {
         list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">অ্যাডমিন এখনো কোনো প্রোডাক্ট যোগ করেনি।</div>';
         return;
       }
-      
+
       let html = '';
       masterSnap.forEach(docSnap => {
         const p = docSnap.data();
         const masterId = docSnap.id;
-        
+
         // চেক করা হচ্ছে দোকানদার এটি আগেই অ্যাড করেছে কি না
         const isAdded = myAddedProducts[masterId] ? true : false;
         const myData = myAddedProducts[masterId];
 
-        // ডিফল্ট ইউনিট এবং গ্রেড (যেহেতু নতুন মাস্টার প্রোডাক্টে এগুলো নেই)
+        // ডিফল্ট ইউনিট এবং গ্রেড
         const displayUnit = p.unit || myData?.unit || 'pcs';
         const displayGrade = p.grade || myData?.grade || 'A';
 
@@ -4654,9 +4672,8 @@ window.openAddProductModal = function() {
                 <div style="font-size:11px; color:#666;">${displayGrade} | ${displayUnit}</div>
               </div>
             </div>
-            
-            <!-- 🚀 এখানে এডিট এবং রেট দিন বাটনের লজিক -->
-            ${isAdded 
+
+            ${isAdded
               ? `<button class="mp-btn" style="width:auto; margin:0; padding:6px 12px; background:#fff3e0; color:#e65100; font-size:12px; border:1px solid #e65100;" onclick='editShopProduct(${JSON.stringify(myData).replace(/'/g, "&#39;")}, "${masterId}")'>✏️ এডিট</button>`
               : `<button class="mp-btn" style="width:auto; margin:0; padding:6px 12px; background:#e8f0fe; color:var(--mp-primary); font-size:12px;" onclick='selectMasterProduct(${JSON.stringify(p).replace(/'/g, "&#39;")}, "${masterId}")'>➕ রেট দিন</button>`
             }
@@ -5304,17 +5321,19 @@ window.saveShopProduct = async function() {
           let timeLeft = order.bidEndTime ? Math.max(0, Math.floor((order.bidEndTime - Date.now()) / 1000)) : 0;
           let minBid = order.lowestBid || maxCharge;
 
-          if (timeLeft <= 0) {
-            if (order.lowestBidderId === currentUser.uid) {
-              autoAssignOrderToWinner(orderId, minBid);
-            }
-            return;
+         if (timeLeft <= 0) {
+           // 🚀 FIX: বিজয়ী যে-ই হোক, অর্ডারটি অ্যাসাইন করুন
+          // (বিজয়ী অফলাইন থাকলেও অন্য কেউ অর্ডারটি অ্যাসাইন করতে পারবে)
+         if (order.lowestBidderId) {
+          await assignOrderToWinnerById(orderId, order.lowestBidderId, minBid);
           }
+           return;
+       }
 
           liveOrdersHtml += `
             <div class="dlv-live-card" id="live-card-${orderId}" style="border-left: 4px solid var(--mp-warning);">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h4 style="color:var(--mp-primary); margin:0;">অর্ডার #${orderId.slice(-4).toUpperCase()} (${order.deliveryMode.toUpperCase()})</h4>
+                <h4 style="color:var(--mp-primary); margin:0;">অর্ডার #${orderId.slice(-4).toUpperCase()} (${(order.deliveryMode || 'sameday').toUpperCase()})</h4>
                 <span style="font-size: 14px; font-weight:bold; color: var(--mp-danger);" class="bid-timer" data-end="${order.bidEndTime}">00:00</span>
               </div>
               <div class="dlv-live-info" style="font-size: 12px; margin: 5px 0;">
@@ -5455,7 +5474,28 @@ window.saveShopProduct = async function() {
   }
 };
      
+// 🚀 নতুন: বিজয়ীর আইডি দিয়ে অর্ডার অ্যাসাইন (যে কেউ কল করতে পারে)
+async function assignOrderToWinnerById(orderId, winnerId, finalBid) {
+  try {
+    const orderRef = doc(db, "orders", orderId);
+    const orderSnap = await getDoc(orderRef);
+    if (!orderSnap.exists()) return;
+    const data = orderSnap.data();
+    if (data.status !== 'bidding') return; // ইতিমধ্যে অ্যাসাইন হয়েছে
 
+    // বিজয়ীর নাম আনা
+    const winnerSnap = await getDoc(doc(db, "users", winnerId));
+    const winnerName = winnerSnap.exists() ? (winnerSnap.data().name || 'Delivery Boy') : 'Delivery Boy';
+
+    await updateDoc(orderRef, {
+      status: "assigned",
+      deliveryBoyId: winnerId,
+      deliveryBoyName: winnerName,
+      deliveryCharge: finalBid,
+      assignedAt: serverTimestamp()
+    });
+  } catch(e) { console.error("assignOrderToWinnerById error:", e); }
+}
 
 // ডেলিভারি বয়ের লাইভ লোকেশন ট্র্যাকার
 window.startLiveLocationTracking = function(orderId) {
@@ -5618,75 +5658,78 @@ window.startLiveLocationTracking(orderId);
     }
   };
 
-    window.promptOTP = async function(orderId) {
-    // 🚀 OTP না থাকলে ক্যানসেল করার অপশন যুক্ত করা হলো
-    const enteredOtp = prompt("কাস্টমারের কাছ থেকে ৪ ডিজিটের OTP দিন:\n\n(যদি কাস্টমার OTP ভুলে যায়, তবে 'Cancel' চেপে Force Delivered ব্যবহার করুন)");
-    
-    // ১. ইউজার ক্যানসেল (Cancel) চাপলে (OTP ভুলে গেলে)
-    if (enteredOtp === null) {
-      if(confirm("আপনি কি কাস্টমারের সাথে কথা বলে অর্ডারটি ফোর্স ডেলিভারি করতে চান? (দায়িত্ব আপনার)")) {
-         try {
-            const orderRef = doc(db, "orders", orderId);
-            const orderSnap = await getDoc(orderRef);
-            if(orderSnap.exists()) {
-              const orderData = orderSnap.data();
-              
-              // অর্ডার আপডেট
-              await updateDoc(orderRef, { 
-                status: "delivered", 
-                deliveredAt: serverTimestamp(), 
-                note: "Force delivered (OTP forgotten)" 
-              });
+window.promptOTP = async function(orderId) {
+  // 🚀 OTP না থাকলে ক্যানসেল করার অপশন যুক্ত করা হলো
+  const enteredOtp = prompt("কাস্টমারের কাছ থেকে ৪ ডিজিটের OTP দিন:\n\n(যদি কাস্টমার OTP ভুলে যায়, তবে 'Cancel' চেপে Force Delivered ব্যবহার করুন)");
 
-              await processReferralReward(orderData);
-              
-              // ওয়ালেট আপডেট
-              await updateWalletsOnDelivery(orderData);
-              
-              alert("🎉 অর্ডারটি ফোর্স ডেলিভারি সম্পন্ন হয়েছে এবং ওয়ালেট আপডেট করা হয়েছে!");
-              updateDeliveryEarningsUI(orderData.deliveryCharge);
-            }
-         } catch(e) { 
-            console.error(e);
-            alert("ফোর্স ডেলিভারিতে সমস্যা হয়েছে!"); 
-         }
-      }
-      return;
-    }
+  // ১. ইউজার ক্যানসেল (Cancel) চাপলে (OTP ভুলে গেলে)
+  if (enteredOtp === null) {
+    if (confirm("আপনি কি কাস্টমারের সাথে কথা বলে অর্ডারটি ফোর্স ডেলিভারি করতে চান? (দায়িত্ব আপনার)")) {
+      try {
+        const orderRef = doc(db, "orders", orderId);
+        const orderSnap = await getDoc(orderRef);
+        if (orderSnap.exists()) {
+          const orderData = orderSnap.data();
 
-    // ২. ইউজার খালি সাবমিট করলে বা বাতিল করলে কিছুই হবে না
-    if (!enteredOtp || enteredOtp.trim() === "") return;
-
-    // ৩. স্বাভাবিক OTP চেকিং
-    try {
-      const orderRef = doc(db, "orders", orderId);
-      const orderSnap = await getDoc(orderRef);
-      
-      if (orderSnap.exists()) {
-        const orderData = orderSnap.data();
-        
-        if (orderData.otp === enteredOtp.trim()) {
-          // অর্ডার স্ট্যাটাস ডেলিভারড করা
+          // অর্ডার আপডেট
           await updateDoc(orderRef, {
             status: "delivered",
-            deliveredAt: serverTimestamp()
+            deliveredAt: serverTimestamp(),
+            note: "Force delivered (OTP forgotten)"
           });
-          
-          // ওয়ালেট আপডেট
+
+          await processReferralReward(orderData);
+
+          // ওয়ালেট আপডেট
           await updateWalletsOnDelivery(orderData);
-          
-          alert("🎉 সফলভাবে ডেলিভারি সম্পন্ন হয়েছে! ওয়ালেট আপডেট করা হয়েছে।");
+
+          alert("🎉 অর্ডারটি ফোর্স ডেলিভারি সম্পন্ন হয়েছে এবং ওয়ালেট আপডেট করা হয়েছে!");
           updateDeliveryEarningsUI(orderData.deliveryCharge);
-          
-        } else {
-          alert("❌ ভুল OTP! কাস্টমারের কাছ থেকে আবার চেক করুন।");
         }
+      } catch(e) {
+        console.error(e);
+        alert("ফোর্স ডেলিভারিতে সমস্যা হয়েছে!");
       }
-    } catch (e) {
-      console.error(e);
-      alert("ডেলিভারি কনফার্ম করতে সমস্যা হয়েছে।");
     }
-  };
+    return;
+  }
+
+  // ২. ইউজার খালি সাবমিট করলে বা বাতিল করলে কিছুই হবে না
+  if (!enteredOtp || enteredOtp.trim() === "") return;
+
+  // ৩. স্বাভাবিক OTP চেকিং
+  try {
+    const orderRef = doc(db, "orders", orderId);
+    const orderSnap = await getDoc(orderRef);
+
+    if (orderSnap.exists()) {
+      const orderData = orderSnap.data();
+
+      if (orderData.otp === enteredOtp.trim()) {
+        // অর্ডার স্ট্যাটাস ডেলিভারড করা
+        await updateDoc(orderRef, {
+          status: "delivered",
+          deliveredAt: serverTimestamp()
+        });
+
+        // 🚀 FIX: রেফারেল রিওয়ার্ড কল করুন (Force Delivery-র মতোই)
+        await processReferralReward(orderData);
+
+        // ওয়ালেট আপডেট
+        await updateWalletsOnDelivery(orderData);
+
+        alert("🎉 সফলভাবে ডেলিভারি সম্পন্ন হয়েছে! ওয়ালেট আপডেট করা হয়েছে।");
+        updateDeliveryEarningsUI(orderData.deliveryCharge);
+
+      } else {
+        alert("❌ ভুল OTP! কাস্টমারের কাছ থেকে আবার চেক করুন।");
+      }
+    }
+  } catch (e) {
+    console.error(e);
+    alert("ডেলিভারি কনফার্ম করতে সমস্যা হয়েছে।");
+  }
+};
 
     // ২. ডেলিভারি সম্পন্ন হলে রিওয়ার্ড প্রসেস করা
   async function processReferralReward(orderData) {
@@ -8020,11 +8063,14 @@ window.quickAddCategory = async function(catName) {
     // 🚀 ২. বারকোডের ভেতরে ডেটা এনকোড করা (ID | Weight | Price)
     const barcodeData = `${prod.id}|${pWeight}|${pPrice}`;
 
-    const grid = document.getElementById('barcode-grid');
-    if (!grid) {
-      alert("⚠️ বারকোড গ্রিড HTML-এ পাওয়া যায়নি! দয়া করে HTML অংশটি চেক করুন।");
+   const grid = document.getElementById('barcode-grid');
+       if (!grid) {
+      alert("⚠️ বারকোড গ্রিড HTML-এ পাওয়া যায়নি! দয়া করে HTML অংশটি চেক করুন।");
       return;
-    }
+       }
+
+    // 🚀 FIX: পুরনো বারকোড ক্লিয়ার করুন
+      grid.innerHTML = '';
 
     for (let i = 0; i < qty; i++) {
       const sticker = document.createElement('div');
@@ -8253,54 +8299,62 @@ window.quickAddCategory = async function(catName) {
   };
 
   // 🚀 পেমেন্ট ফাইনালাইজ এবং WhatsApp বিল পাঠানো
-  window.finalizePOSBill = async function(paymentMethod) {
-    const totalStr = document.getElementById('pos-total-amount').innerText;
-    const totalAmount = parseFloat(totalStr.replace('₹', ''));
-    const custName = document.getElementById('pos-cust-name').value.trim();
-    const custPhone = document.getElementById('pos-cust-phone').value.trim();
-    const custAddress = document.getElementById('pos-cust-address').value.trim();
-    
-    try {
-      // ফায়ারবেসে বিল সেভ করা
-      await addDoc(collection(db, "pos_sales"), {
-        shopId: currentUser.uid,
-        shopName: globalUserData.name,
-        items: posCart,
-        totalAmount: totalAmount,
-        paymentMethod: paymentMethod,
-        customerName: custName || 'Walk-in',
-        customerPhone: custPhone,
-        customerAddress: custAddress,
-        saleDate: serverTimestamp()
-      });
-      
-      document.getElementById('dlv-pos-payment-modal').classList.remove('active');
-      
-      // 🚀 WhatsApp বিল পাঠানোর লজিক
-      if (custPhone && custPhone.length >= 10) {
-        let billMsg = `আসসালামু আলাইকুম ${custName || 'কাস্টমার'},\n\n*${globalUserData.name}* থেকে আপনার বিল:\n\n`;
-        
-        posCart.forEach(item => {
-          billMsg += `▪️ ${item.name} (${item.weight}) - ${item.qty} x ₹${item.price} = ₹${item.price * item.qty}\n`;
-        });
-        
-        billMsg += `\n*সর্বমোট: ₹${totalAmount.toFixed(2)}*\nপেমেন্ট: ${paymentMethod}\n\nধন্যবাদ আমাদের সাথে কেনাকাটার জন্য!`;
-        
-        // ফোন নাম্বারে ৯১ যোগ করা (ভারতের জন্য)
-        let formattedPhone = custPhone;
-        if(formattedPhone.length === 10) formattedPhone = '91' + formattedPhone;
-        
-        const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(billMsg)}`;
-        window.open(waUrl, '_blank'); // নতুন ট্যাবে হোয়াটসঅ্যাপ ওপেন হবে
-      }
-      
-      alert(`✅ ${paymentMethod} পেমেন্ট সফলভাবে সেভ হয়েছে!`);
-      closePOS();
-    } catch(e) {
-      console.error(e);
-      alert("বিল সেভ করতে সমস্যা হয়েছে!");
+window.finalizePOSBill = async function(paymentMethod) {
+  const totalStr = document.getElementById('pos-total-amount').innerText;
+  const totalAmount = parseFloat(totalStr.replace('₹', ''));
+  const custName = document.getElementById('pos-cust-name').value.trim();
+  const custPhone = document.getElementById('pos-cust-phone').value.trim();
+  const custAddress = document.getElementById('pos-cust-address').value.trim();
+
+  try {
+    // 🚀 FIX: প্রতিটি আইটেমের স্টক কমানো
+    for (const item of posCart) {
+      try {
+        const prodRef = doc(db, "products", item.id);
+        const prodSnap = await getDoc(prodRef);
+        if (prodSnap.exists()) {
+          const currentStock = prodSnap.data().stock || 0;
+          const newStock = Math.max(0, currentStock - item.qty);
+          await updateDoc(prodRef, { stock: newStock });
+        }
+      } catch(e) { console.warn("Stock update failed for", item.id, e); }
     }
-  };
+
+    // ফায়ারবেসে বিল সেভ
+    await addDoc(collection(db, "pos_sales"), {
+      shopId: currentUser.uid,
+      shopName: globalUserData.name,
+      items: posCart,
+      totalAmount: totalAmount,
+      paymentMethod: paymentMethod,
+      customerName: custName || 'Walk-in',
+      customerPhone: custPhone,
+      customerAddress: custAddress,
+      saleDate: serverTimestamp()
+    });
+
+    document.getElementById('dlv-pos-payment-modal').classList.remove('active');
+
+    // WhatsApp বিল
+    if (custPhone && custPhone.length >= 10) {
+      let billMsg = `আসসালামু আলাইকুম ${custName || 'কাস্টমার'},\n\n*${globalUserData.name}* থেকে আপনার বিল:\n\n`;
+      posCart.forEach(item => {
+        billMsg += `▪️ ${item.name} (${item.weight}) - ${item.qty} x ₹${item.price} = ₹${item.price * item.qty}\n`;
+      });
+      billMsg += `\n*সর্বমোট: ₹${totalAmount.toFixed(2)}*\nপেমেন্ট: ${paymentMethod}\n\nধন্যবাদ আমাদের সাথে কেনাকাটার জন্য!`;
+      let formattedPhone = custPhone;
+      if (formattedPhone.length === 10) formattedPhone = '91' + formattedPhone;
+      const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(billMsg)}`;
+      window.open(waUrl, '_blank');
+    }
+
+    alert(`✅ ${paymentMethod} পেমেন্ট সফলভাবে সেভ হয়েছে!`);
+    closePOS();
+  } catch(e) {
+    console.error(e);
+    alert("বিল সেভ করতে সমস্যা হয়েছে!");
+  }
+};
 
 // ==================== AUTO DISPATCH LOGIC (SMART ASSIGN) ====================
 let isAutoDispatchOn = false;
@@ -8396,8 +8450,8 @@ async function assignClosestDeliveryBoy(orderId, order) {
     const closestBoy = availableBoys[0];
 
     // ডেলিভারি চার্জ হিসাব (বেস ১৫ + প্রতি কিমি ৫ টাকা)
-    const calculatedCharge = 15 + (closestBoy.distance * 5);
-
+    const conf = (window.globalSettings && globalSettings.delivery) || { baseCharge: 15, perKmCharge: 2 };
+    const calculatedCharge = Math.ceil(conf.baseCharge + (closestBoy.distance * conf.perKmCharge));
     // অর্ডারটি অটো-অ্যাসাইন করা
     await updateDoc(doc(db, "orders", orderId), {
       status: "assigned",
@@ -8867,8 +8921,9 @@ window.handleBulkImagesAI = function(event) {
 window.saveBulkData = async function() {
   if (bulkEditorRows.length === 0) return alert("টেবিলে কোনো ডেটা নেই!");
 
-  const btn = event.target;
-  btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true;
+  // 🚀 FIX: event.target-এর বদলে সরাসরি বাটন খুঁজুন
+  const btn = document.querySelector('#dlv-bulk-editor-modal .mp-btn-success');
+  if (btn) { btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true; }
 
   if (!window.clipProcessor && window.AutoProcessor) {
     try {
@@ -8881,7 +8936,7 @@ window.saveBulkData = async function() {
 
   for (let i = 0; i < bulkEditorRows.length; i++) {
     const item = bulkEditorRows[i];
-    btn.innerText = `⏳ প্রসেসিং: ${item.name} (${i+1}/${bulkEditorRows.length})`;
+    if (btn) btn.innerText = `⏳ প্রসেসিং: ${item.name} (${i+1}/${bulkEditorRows.length})`;
 
     let finalImageUrl = item.image;
     let generatedVectorStr = "";
@@ -8893,7 +8948,7 @@ window.saveBulkData = async function() {
         formData.append("image", finalImageUrl.split(',')[1]);
         const imgRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
         const imgData = await imgRes.json();
-        if (imgData.success) finalImageUrl = imgData.data.url; 
+        if (imgData.success) finalImageUrl = imgData.data.url;
         else finalImageUrl = null;
       } catch(e) { finalImageUrl = null; }
     }
@@ -8910,13 +8965,13 @@ window.saveBulkData = async function() {
 
     try {
       const collectionName = currentBulkRole === 'admin' ? "master_products" : "products";
-      
+
       let docData = {
-        name: item.name, 
+        name: item.name,
         category: item.category || 'General',
-        image: finalImageUrl || null, 
+        image: finalImageUrl || null,
         imageVector: generatedVectorStr,
-        pHash: generatedPHash, // 🚀 নতুন ফিল্ড
+        pHash: generatedPHash,
         price: parseFloat(item.price) || 0,
         adminMarkup: parseFloat(item.markup) || 0,
         baseUnit: item.unit,
@@ -8927,30 +8982,32 @@ window.saveBulkData = async function() {
       };
 
       if (currentBulkRole === 'shopkeeper') {
-          docData.shopId = currentUser.uid;
-          docData.shopName = globalUserData.name || 'Unknown';
-          docData.isStandalone = true;
+        docData.shopId = currentUser.uid;
+        docData.shopName = globalUserData.name || 'Unknown';
+        docData.isStandalone = true;
       }
 
       if (item.id) {
-          await updateDoc(doc(db, collectionName, item.id), docData);
+        await updateDoc(doc(db, collectionName, item.id), docData);
       } else {
-          docData.createdAt = serverTimestamp();
-          await addDoc(collection(db, collectionName), docData);
+        docData.createdAt = serverTimestamp();
+        await addDoc(collection(db, collectionName), docData);
       }
       successCount++;
     } catch (err) { console.error("Save Error:", err); }
   }
 
-  btn.innerText = "💾 সব সেভ করুন"; btn.disabled = false;
-  alert(`✅ সফলভাবে ${successCount} টি প্রোডাক্ট সেভ/আপডেট হয়েছে!`);
+  // 🚀 FIX: বাটন রিসেট (null চেকসহ)
+  if (btn) { btn.innerText = "💾 সব সেভ করুন"; btn.disabled = false; }
+
+  alert(`✅ সফলভাবে ${successCount} টি প্রোডাক্ট সেভ/আপডেট হয়েছে!`);
   clearBulkTable();
 };
 
 window.clearBulkTable = function() {
   bulkEditorRows = [];
   renderBulkTable();
-};  
+}; 
 
 // ২. ক্যাটাগরি লোড করার হেল্পার ফাংশন
 async function loadBulkCategories() {
@@ -9207,47 +9264,58 @@ window.saveWholesaleProduct = async function() {
 };
 
 // ৩. হোলসেলারের নিজের প্রোডাক্ট লিস্ট লোড করা
+// 🚀 FIX: হোলসেলার প্রোডাক্ট লিসেনারের গ্লোবাল ভেরিয়েবল
+let wholesalerProductsUnsub = null;
+
 window.loadWholesalerProducts = function() {
   const list = document.getElementById('wholesaler-product-list');
-  if(!list) return;
-  
+  if (!list) return;
+
   const q = query(collection(db, "products"), where("shopId", "==", currentUser.uid), where("productType", "==", "wholesale"));
-  onSnapshot(q, (snap) => {
-    if(snap.empty) {
+
+  // 🚀 FIX: পুরনো লিসেনার unsubscribe
+  if (wholesalerProductsUnsub) wholesalerProductsUnsub();
+
+  wholesalerProductsUnsub = onSnapshot(q, (snap) => {
+    if (snap.empty) {
       list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো পাইকারি প্রোডাক্ট নেই।</div>';
       return;
     }
     let html = '';
     snap.forEach(docSnap => {
       const p = docSnap.data();
-      // loadWholesalerProducts ফাংশনে:
-html += `
-  <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
-    <div style="display: flex; align-items: center; gap: 10px;">
-      <!-- 🚀 নতুন যোগ করা হলো: ছবি -->
-      <div style="width: 45px; height: 45px; border-radius: 8px; overflow: hidden; background: #f0f2f5;">
-        ${p.image ? `<img src="${p.image}" style="width:100%; height:100%; object-fit:cover;">` : '📦'}
-      </div>
-      <div>
-        <div style="font-size: 13px; font-weight: bold;">${p.name}</div>
-        <div style="font-size: 11px; color: #666;">মিনিমাম: ${p.minOrderQty} | স্টক: ${p.stock}</div>
-      </div>
-    </div>
-    <div style="font-size: 14px; font-weight: bold; color: #7b1fa2;">₹${p.price}</div>
-  </div>
-`;
+      html += `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 45px; height: 45px; border-radius: 8px; overflow: hidden; background: #f0f2f5;">
+              ${p.image ? `<img src="${p.image}" style="width:100%; height:100%; object-fit:cover;">` : '📦'}
+            </div>
+            <div>
+              <div style="font-size: 13px; font-weight: bold;">${p.name}</div>
+              <div style="font-size: 11px; color: #666;">মিনিমাম: ${p.minOrderQty} | স্টক: ${p.stock}</div>
+            </div>
+          </div>
+          <div style="font-size: 14px; font-weight: bold; color: #7b1fa2;">₹${p.price}</div>
+        </div>
+      `;
     });
     list.innerHTML = html;
   });
 };
 
 // ৪. দোকানদারের B2B বাজার ওপেন (হোলসেলারদের প্রোডাক্ট দেখা)
+// 🚀 FIX: B2B মার্কেট লিসেনারের গ্লোবাল ভেরিয়েবল
+let b2bMarketUnsub = null;
+
 window.openB2BMarket = function() {
   document.getElementById('dlv-b2b-market-modal').classList.add('active');
   const grid = document.getElementById('b2b-product-grid');
   grid.innerHTML = '<div style="text-align: center; color: #999; grid-column: 1/-1;">লোড হচ্ছে...</div>';
 
-  onSnapshot(query(collection(db, "products"), where("productType", "==", "wholesale")), (snap) => {
+  // 🚀 FIX: পুরনো লিসেনার unsubscribe
+  if (b2bMarketUnsub) b2bMarketUnsub();
+
+  b2bMarketUnsub = onSnapshot(query(collection(db, "products"), where("productType", "==", "wholesale")), (snap) => {
     allWholesaleProducts = [];
     snap.forEach(docSnap => {
       allWholesaleProducts.push({ id: docSnap.id, ...docSnap.data() });
@@ -9522,50 +9590,6 @@ window.closeMultiRouteModal = function() {
     if(multiRouteMap) { multiRouteMap.remove(); multiRouteMap = null; }
 };
 
- 
-// 🚀 মডাল থেকে অফলাইন মুড কনফার্ম করা
-window.confirmOfflineMode = async function() {
-    const speed = parseFloat(document.getElementById('offline-duty-speed').value) || 20;
-    const reason = document.getElementById('offline-duty-reason').value;
-    
-    // লোকেশন ট্র্যাকিং বন্ধ করা
-    if (deliveryLocationWatchId !== null) {
-        navigator.geolocation.clearWatch(deliveryLocationWatchId);
-        deliveryLocationWatchId = null;
-    }
-    
-    // ম্যাপ লুকানো এবং মেসেজ দেখানো
-    document.getElementById('delivery-location-map').style.display = 'none';
-    document.getElementById('dlv-duty-mode-modal').classList.remove('active');
-    
-    try {
-        // ফায়ারবেসে অফলাইন স্ট্যাটাস আপডেট করা
-        await updateDoc(doc(db, "users", currentUser.uid), {
-            lat: null, lng: null, 
-            isOfflineMode: true, 
-            offlineSpeed: speed,
-            offlineReason: reason
-        });
-        
-        // অ্যাক্টিভ অর্ডারগুলোতে AI ট্র্যাকিং অন করা
-        const activeOrdersSnap = await getDocs(query(collection(db, "orders"), where("deliveryBoyId", "==", currentUser.uid), where("status", "in", ["assigned", "picked_up"])));
-        activeOrdersSnap.forEach(async (orderDoc) => {
-            await updateDoc(doc(db, "orders", orderDoc.id), { 
-                isOfflineTracking: true, 
-                fakeSpeed: speed,
-                delayReason: reason || "ব্যাটারি লো/নেটওয়ার্ক সমস্যা",
-                trackingUpdatedAt: serverTimestamp()
-            });
-        });
-        
-        alert("✅ অফলাইন মুড চালু হয়েছে। AI আপনার অবস্থান অনুমান করে কাস্টমার ও দোকানদারকে দেখাবে।");
-
-    } catch(e) {
-        console.error(e);
-        alert("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে!");
-    }
-};
-
 // 🚀 লোকেশন ট্র্যাকিং ও ম্যাপ লজিক
 let deliveryLocMap = null;
 let deliveryLocMarker = null;
@@ -9711,39 +9735,60 @@ window.rejectProductRequest = async function(requestId) {
 };
 
 window.loadAdminCategoryRequests = function() {
-    const list = document.getElementById('admin-category-requests');
-    if (!list) return;
+  const list = document.getElementById('admin-category-requests');
+  if (!list) return;
 
-    // 🚀 শুধুমাত্র pending স্ট্যাটাসের রিকোয়েস্টগুলো লোড করা হবে
-    const q = query(collection(db, "product_requests"), where("status", "==", "pending"));
-    
-    onSnapshot(q, (snap) => {
-        if (snap.empty) {
-            list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো নতুন প্রোডাক্ট রিকোয়েস্ট নেই।</div>';
-            return;
-        }
-        
-        let html = '';
-        snap.forEach(docSnap => {
-            const req = docSnap.data();
-            html += `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <img src="${req.image || 'https://via.placeholder.com/40'}" style="width: 40px; height: 40px; border-radius: 6px; object-fit: cover;">
-                <div>
-                  <div style="font-size: 13px; font-weight: bold; color: var(--mp-primary);">${req.name}</div>
-                  <div style="font-size: 11px; color: #666;">ক্যাটাগরি: ${req.category} | দোকান: ${req.shopName}</div>
-                </div>
-              </div>
-              <div style="display: flex; gap: 5px;">
-                <button onclick="approveProductRequest('${docSnap.id}', '${req.name}', '${req.category}', '${req.image || ''}')" style="background:#e6f4ea; border:none; color:var(--mp-success); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">✅ অ্যাপ্রুভ</button>
-                <button onclick="rejectProductRequest('${docSnap.id}')" style="background:#fce8e6; border:none; color:var(--mp-danger); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">❌ বাতিল</button>
-              </div>
-            </div>
-            `;
-        });
-        list.innerHTML = html;
+  // 🚀 FIX: product_requests নয়, category_requests লোড করুন
+  const q = query(collection(db, "category_requests"), where("status", "==", "pending"));
+
+  onSnapshot(q, (snap) => {
+    if (snap.empty) {
+      list.innerHTML = '<div style="text-align: center; color: #999; font-size: 13px;">কোনো নতুন ক্যাটাগরি রিকোয়েস্ট নেই।</div>';
+      return;
+    }
+
+    let html = '';
+    snap.forEach(docSnap => {
+      const req = docSnap.data();
+      html += `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
+          <div>
+            <div style="font-size: 13px; font-weight: bold; color: var(--mp-primary);">${req.categoryName}</div>
+            <div style="font-size: 11px; color: #666;">দোকান: ${req.shopName || 'Unknown'}</div>
+          </div>
+          <div style="display: flex; gap: 5px;">
+            <button onclick="approveCategoryRequest('${docSnap.id}', '${req.categoryName}')" style="background:#e6f4ea; border:none; color:var(--mp-success); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">✅ অ্যাপ্রুভ</button>
+            <button onclick="rejectCategory('${docSnap.id}')" style="background:#fce8e6; border:none; color:var(--mp-danger); border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-weight:bold;">❌ বাতিল</button>
+          </div>
+        </div>
+      `;
     });
+    list.innerHTML = html;
+  });
+};
+
+// 🚀 নতুন: ক্যাটাগরি রিকোয়েস্ট অ্যাপ্রুভ
+window.approveCategoryRequest = async function(reqId, categoryName) {
+  if (!confirm(`"${categoryName}" ক্যাটাগরি অ্যাপ্রুভ করবেন?`)) return;
+  try {
+    // ডুপ্লিকেট চেক
+    const q = query(collection(db, "categories"), where("name", "==", categoryName));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      await deleteDoc(doc(db, "category_requests", reqId));
+      return alert("এই ক্যাটাগরি আগেই আছে!");
+    }
+    await addDoc(collection(db, "categories"), {
+      name: categoryName,
+      createdAt: serverTimestamp(),
+      addedBy: currentUser.uid
+    });
+    await deleteDoc(doc(db, "category_requests", reqId));
+    alert("✅ ক্যাটাগরি অ্যাপ্রুভ হয়েছে!");
+  } catch(e) {
+    console.error(e);
+    alert("অ্যাপ্রুভ করতে সমস্যা!");
+  }
 };
 
 </script>
