@@ -7328,100 +7328,107 @@ window.handleSearchImage = function(event) {
   // 🚀 ক্রপ করা ছবি থেকে AI সার্চ চালানো
 
 window.saveCroppedImageForSearch = async function() {
-    if (!cropperInstance) return;
-    
-    const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 400, maxHeight: 400 });
-    const searchImageUrl = canvas.toDataURL('image/jpeg', 0.8);
-    
-    document.getElementById('search-image-preview').src = searchImageUrl;
-    document.getElementById('search-image-preview-container').style.display = 'block';
-    closeCropModal();
-    
-    const statusEl = document.getElementById('ai-loading-status');
-    if(statusEl) { statusEl.style.display = 'block'; statusEl.innerText = "🧠 AI সার্চ করছে..."; }
+  if (!cropperInstance) {
+    alert("ক্রপার পাওয়া যায়নি!");
+    return;
+  }
 
-    try {
-        if (!window.clipProcessor) {
-            window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
-            window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
-        }
-        
-        const image = await window.RawImage.fromURL(searchImageUrl);
-        const image_inputs = await window.clipProcessor(image);
-        const { image_embeds } = await window.clipVisionModel(image_inputs);
-        const searchVector = Array.from(image_embeds.data);
-        const searchPHash = await generatePerceptualHash(searchImageUrl);
-        
-        const masterSnap = await getDocs(collection(db, "master_products"));
-        let matchedMasterIds = [];
-        
-        masterSnap.forEach(doc => {
-            const masterProd = doc.data();
-            let isMatch = false;
-            
-            // 🚀 ১. pHash চেক (লিমিট ১০ থেকে বাড়িয়ে ২৫ করা হলো)
-            if (masterProd.pHash && masterProd.pHash.length === 64 && searchPHash) {
-                let diff = 0;
-                for(let i=0; i<64; i++) { 
-                    if(masterProd.pHash[i] !== searchPHash[i]) diff++; 
-                }
-                if (diff <= 30) { 
-                    isMatch = true;
-                    console.log(`✅ pHash Match: ${masterProd.name} (Diff: ${diff})`);
-                }
-            }
-            
-            // 🚀 ২. CLIP Vector চেক (লিমিট ০.৮৫ থেকে কমিয়ে ০.৭০ করা হলো)
-            if (!isMatch && masterProd.imageVector) {
-                const prodVector = JSON.parse(masterProd.imageVector);
-                if (prodVector.length === searchVector.length) {
-                    let dotProduct = 0, mag1 = 0, mag2 = 0;
-                    for(let i=0; i<searchVector.length; i++) {
-                        dotProduct += searchVector[i] * prodVector[i];
-                        mag1 += searchVector[i] ** 2;
-                        mag2 += prodVector[i] ** 2;
-                    }
-                    const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
-                    
-                    if (similarity > 0.65) { // ০.৭০ থ্রেশহোল্ড
-                        isMatch = true;
-                        console.log(`🧠 CLIP Match: ${masterProd.name} (Score: ${similarity.toFixed(3)})`);
-                    }
-                }
-            }
-            
-            if (isMatch) {
-                matchedMasterIds.push(doc.id);
-            }
-        });
-        
-        if (matchedMasterIds.length === 0) {
-            if (typeof renderFilteredProducts === 'function') renderFilteredProducts([]);
-            if(statusEl) statusEl.innerText = "❌ কোনো ম্যাচ পাওয়া যায়নি।";
-            setTimeout(() => { if(statusEl) statusEl.style.display = 'none'; }, 2000);
-            return;
-        }
+  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 400, maxHeight: 400 });
+  const searchImageUrl = canvas.toDataURL('image/jpeg', 0.8);
 
-        const productsSnap = await getDocs(collection(db, "products"));
-        let matchedProducts = [];
-        
-        productsSnap.forEach(doc => {
-            const p = doc.data();
-            if (matchedMasterIds.includes(p.masterProductId)) {
-                matchedProducts.push({ id: doc.id, ...p });
-            }
-        });
-        
-        if (typeof renderFilteredProducts === 'function') {
-            renderFilteredProducts(matchedProducts);
-        }
+  document.getElementById('search-image-preview').src = searchImageUrl;
+  document.getElementById('search-image-preview-container').style.display = 'block';
+  closeCropModal();
 
-    } catch (e) {
-        console.error("Search Error:", e);
-        alert("সার্চ করতে সমস্যা হয়েছে!");
-    } finally {
-        if(statusEl) statusEl.style.display = 'none';
+  const statusEl = document.getElementById('ai-loading-status');
+  if (statusEl) { statusEl.style.display = 'block'; statusEl.innerText = "🧠 AI সার্চ করছে..."; }
+
+  try {
+    // CLIP মডেল লোড
+    if (!window.clipProcessor) {
+      window.clipProcessor = await window.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
+      window.clipVisionModel = await window.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32');
     }
+
+    const image = await window.RawImage.fromURL(searchImageUrl);
+    const image_inputs = await window.clipProcessor(image);
+    const { image_embeds } = await window.clipVisionModel(image_inputs);
+    const searchVector = Array.from(image_embeds.data);
+    const searchPHash = await generatePerceptualHash(searchImageUrl);
+
+    // master_products থেকে ম্যাচ খুঁজুন
+    const masterSnap = await getDocs(collection(db, "master_products"));
+    let matchedMasterIds = [];
+
+    masterSnap.forEach(doc => {
+      const masterProd = doc.data();
+      let isMatch = false;
+
+      if (masterProd.pHash && masterProd.pHash.length === 64 && searchPHash) {
+        let diff = 0;
+        for (let i = 0; i < 64; i++) {
+          if (masterProd.pHash[i] !== searchPHash[i]) diff++;
+        }
+        if (diff <= 30) {
+          isMatch = true;
+          console.log(`✅ pHash Match: ${masterProd.name} (Diff: ${diff})`);
+        }
+      }
+
+      if (!isMatch && masterProd.imageVector) {
+        const prodVector = JSON.parse(masterProd.imageVector);
+        if (prodVector.length === searchVector.length) {
+          let dotProduct = 0, mag1 = 0, mag2 = 0;
+          for (let i = 0; i < searchVector.length; i++) {
+            dotProduct += searchVector[i] * prodVector[i];
+            mag1 += searchVector[i] ** 2;
+            mag2 += prodVector[i] ** 2;
+          }
+          const similarity = dotProduct / (Math.sqrt(mag1) * Math.sqrt(mag2));
+          if (similarity > 0.65) {
+            isMatch = true;
+            console.log(`🧠 CLIP Match: ${masterProd.name} (Score: ${similarity.toFixed(3)})`);
+          }
+        }
+      }
+
+      if (isMatch) matchedMasterIds.push(doc.id);
+    });
+
+    console.log("🎯 matchedMasterIds:", matchedMasterIds);
+
+    if (matchedMasterIds.length === 0) {
+      if (typeof renderFilteredProducts === 'function') renderFilteredProducts([]);
+      if (statusEl) statusEl.innerText = "❌ কোনো ম্যাচ পাওয়া যায়নি।";
+      setTimeout(() => { if (statusEl) statusEl.style.display = 'none'; }, 2000);
+      return;
+    }
+
+    // products থেকে ম্যাচ করা প্রোডাক্ট আনুন
+    const productsSnap = await getDocs(collection(db, "products"));
+    let matchedProducts = [];
+
+    productsSnap.forEach(doc => {
+      const p = doc.data();
+      if (matchedMasterIds.includes(p.masterProductId)) {
+        matchedProducts.push({ id: doc.id, ...p });
+      }
+    });
+
+    console.log("🛒 matchedProducts:", matchedProducts);
+
+    if (typeof renderFilteredProducts === 'function') {
+      renderFilteredProducts(matchedProducts);
+    } else {
+      alert("renderFilteredProducts ফাংশন পাওয়া যায়নি!");
+    }
+
+  } catch (e) {
+    console.error("Search Error:", e);
+    alert("সার্চ করতে সমস্যা হয়েছে: " + e.message);
+  } finally {
+    if (statusEl) statusEl.style.display = 'none';
+  }
 };
 
 // 🚀 Cosine Similarity ক্যালকুলেশন
