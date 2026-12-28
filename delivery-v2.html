@@ -6046,32 +6046,35 @@ window.promptOTP = async function(orderId) {
   let pendingBadgeToggleElement = null;
 
   // ১. টগল করলে মডাল ওপেন করা
-  window.handleBadgeToggle = function(badgeType, isChecked, price, toggleEl) {
-    if (!isChecked) {
-      // যদি বন্ধ করতে চায়, তবে ডেটাবেসে false করে দেব
-      deactivateBadge(badgeType);
-      return;
-    }
+window.handleBadgeToggle = async function(badgeType, isChecked, price, toggleEl) {
+  if (!isChecked) {
+    deactivateBadge(badgeType);
+    return;
+  }
 
-    pendingBadgeType = badgeType;
-    pendingBadgePrice = price;
-    pendingBadgeToggleElement = toggleEl;
+  // 🚀 FIX: ফ্রেশ ব্যালেন্স
+  const userRef = doc(db, "users", currentUser.uid);
+  const userSnap = await getDoc(userRef);
+  const freshBalance = userSnap.exists() ? Number(userSnap.data().walletBalance || 0) : 0;
+  if (globalUserData) globalUserData.walletBalance = freshBalance;
 
-    const balance = globalUserData.walletBalance || 0;
-    if (balance < price) {
-      alert("দুঃখিত! আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই। দয়া করে রিচার্জ করুন।");
-      toggleEl.checked = false; // সুইচ আবার অফ করে দাও
-      return;
-    }
+  if (freshBalance < price) {
+    alert(`দুঃখিত! আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই। (প্রয়োজন ₹${price}, আছে ₹${freshBalance})`);
+    toggleEl.checked = false;
+    return;
+  }
 
-    // মডালের ভেতরের ডেটা আপডেট
-    const title = badgeType === 'isPremium' ? 'প্রিমিয়াম ব্যাজ' : 'ভেরিফাইড ব্যাজ';
-    document.getElementById('badge-modal-title').innerText = title + ' চালু করুন';
-    document.getElementById('badge-modal-price').innerText = `₹${price}`;
-    document.getElementById('badge-modal-balance').innerText = `₹${balance.toFixed(2)}`;
-    
-    document.getElementById('dlv-badge-modal').classList.add('active');
-  };
+  pendingBadgeType = badgeType;
+  pendingBadgePrice = price;
+  pendingBadgeToggleElement = toggleEl;
+
+  const title = badgeType === 'isPremium' ? 'প্রিমিয়াম ব্যাজ' : 'ভেরিফাইড ব্যাজ';
+  document.getElementById('badge-modal-title').innerText = title + ' চালু করুন';
+  document.getElementById('badge-modal-price').innerText = `₹${price}`;
+  document.getElementById('badge-modal-balance').innerText = `₹${freshBalance.toFixed(2)}`;
+
+  document.getElementById('dlv-badge-modal').classList.add('active');
+};
 
   // ২. বাতিল করলে টগল অফ করা
   window.cancelBadgePurchase = function() {
@@ -8476,36 +8479,42 @@ async function assignClosestDeliveryBoy(orderId, order) {
   };
 
   // ==================== BARCODE PLAN PURCHASE LOGIC ====================
-  window.buyBarcodePlan = async function() {
-    const planFee = 100; // এখানে আপনার প্ল্যানের দাম সেট করুন
-    const balance = globalUserData.walletBalance || 0;
+window.buyBarcodePlan = async function() {
+  const planFee = 100;
 
-    if (balance < planFee) {
-      return alert(`দুঃখিত! আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই। (প্রয়োজন ₹${planFee})`);
-    }
+  // 🚀 FIX: সরাসরি Firestore থেকে ফ্রেশ ব্যালেন্স নিন
+  const userRef = doc(db, "users", currentUser.uid);
+  const userSnap = await getDoc(userRef);
+  const freshBalance = userSnap.exists() ? Number(userSnap.data().walletBalance || 0) : 0;
 
-    if (!confirm(`আপনার ওয়ালেট থেকে ₹${planFee} কেটে বারকোড প্ল্যান চালু করা হবে। নিশ্চিত?`)) return;
+  // 🚀 লোকাল ভেরিয়েবলও সিঙ্ক করুন
+  if (globalUserData) globalUserData.walletBalance = freshBalance;
 
-    try {
-      // ওয়ালেট থেকে টাকা কাটা এবং isBarcodeActive ট্রু করা
-      await updateDoc(doc(db, "users", currentUser.uid), {
-        walletBalance: balance - planFee,
-        isBarcodeActive: true,
-        barcodePlanExpiry: new Date(new Date().setDate(new Date().getDate() + 30)) // ৩০ দিনের মেয়াদ
-      });
+  if (freshBalance < planFee) {
+    return alert(`দুঃখিত! আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই। (প্রয়োজন ₹${planFee}, আছে ₹${freshBalance})`);
+  }
 
-      globalUserData.walletBalance = balance - planFee;
-      globalUserData.isBarcodeActive = true;
-      
-      updateTopbarWallet(balance - planFee);
-      alert("🎉 সফলভাবে বারকোড প্ল্যান চালু হয়েছে!");
-      window.location.reload(); // পেজ রিফ্রেশ করে চেঞ্জগুলো দেখানো
+  if (!confirm(`আপনার ওয়ালেট থেকে ₹${planFee} কেটে বারকোড প্ল্যান চালু করা হবে। নিশ্চিত?`)) return;
 
-    } catch(e) {
-      console.error(e);
-      alert("প্ল্যান চালু করতে সমস্যা হয়েছে!");
-    }
-  };
+  try {
+    const newBal = freshBalance - planFee;
+    await updateDoc(userRef, {
+      walletBalance: newBal,
+      isBarcodeActive: true,
+      barcodePlanExpiry: new Date(new Date().setDate(new Date().getDate() + 30))
+    });
+
+    globalUserData.walletBalance = newBal;
+    globalUserData.isBarcodeActive = true;
+    updateTopbarWallet(newBal);
+
+    alert("🎉 সফলভাবে বারকোড প্ল্যান চালু হয়েছে!");
+    window.location.reload();
+  } catch(e) {
+    console.error(e);
+    alert("প্ল্যান চালু করতে সমস্যা হয়েছে!");
+  }
+};
 
   // খ) স্ট্যাটাস আপডেট ফাংশন (দোকানদার ড্যাশবোর্ডে কল হবে)
   function loadBarcodePlanStatus() {
