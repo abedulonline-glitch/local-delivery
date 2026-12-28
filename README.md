@@ -1,4 +1,8 @@
+আপনার সব ফিক্স ও আপডেট অনুযায়ী সম্পূর্ণ আপডেটেড README.md নিচে দেওয়া হলো। এটি কপি করে আপনার রিপোজিটরির README.md-তে পেস্ট করুন। এতে সব ফিক্স, পরিবর্তন ও বর্তমান অবস্থা প্রতিফলিত হয়েছে।
 
+---
+
+```markdown
 # 🛵 Hyperlocal Delivery & Marketplace System (v3)
 
 এটি একটি সম্পূর্ণ **ফ্রি (Free) ওয়েব-বেজড মাল্টি-ভেন্ডর, মাল্টি-টেন্যান্ট হাইপারলোকাল ডেলিভারি ও মার্কেটপ্লেস প্ল্যাটফর্ম**। কোনো পেইড সার্ভার, পেইড গেটওয়ে বা ডেডিকেটেড ব্যাকএন্ড ছাড়াই এটি **GitHub Pages** এবং **Firebase Free Plan**-এ চলার জন্য ডিজাইন করা হয়েছে। মোবাইল ও ডেস্কটপ—দুই জায়গাতেই রেসপন্সিভ। মূল অ্যাপ একটি Single Page Application (`delivery-v2.html`), সাথে আলাদা ওয়্যারহাউজ প্যানেল (`warehouse.html`)।
@@ -65,12 +69,12 @@
 ### অ্যাডমিন লগইন
 - `toggleAdminLoginMode()` — ফর্ম টগল
 - `handleAdminLogin()` — `signInWithEmailAndPassword(auth, email, password)`
-- `handleForgotPassword()` — ⚠️ `sendPasswordResetEmail` import করা হয়নি → `ReferenceError`
+- `handleForgotPassword()` — ✅ ফিক্স করা হয়েছে (`sendPasswordResetEmail` import যোগ করা হয়েছে)
 
 ### রেজিস্ট্রেশন (`handleRegister`)
 1. নাম + ১০-ডিজিট ফোন ভ্যালিডেশন
 2. `shopkeeper` হলে ম্যাপ লোকেশন বাধ্যতামূলক
-3. প্রোফাইল ছবি ImgBB-তে আপলোড (⚠️ দুইবার আপলোড হয়)
+3. প্রোফাইল ছবি ImgBB-তে আপলোড (✅ ডুপ্লিকেট আপলোড ফিক্স করা হয়েছে — একবারই আপলোড হয়)
 4. `createUserWithEmailAndPassword`
 5. Nominatim reverse geocode → `pinCode` (ফলব্যাক `"000000"`)
 6. `users/{uid}`-এ ডকুমেন্ট সেভ
@@ -82,7 +86,7 @@
 ### রেফারেল সিস্টেম
 - `shareApp()` — `?ref=${uid}` লিংক
 - `processReferralReward(orderData)` — শর্ত: `price >= 500`, `referredBy` আছে, `hasGivenReferralReward === false` → referrer admin না হলে ₹২০ বোনাস
-- ⚠️ স্বাভাবিক OTP ডেলিভারিতে কল হয় না, শুধু Force Delivery-তে
+- ✅ ফিক্স: স্বাভাবিক OTP ডেলিভারিতেও `processReferralReward` কল হয় (Force Delivery-র মতোই)
 
 ### নিরাপত্তা
 - কোনো ডিভাইস বাইন্ডিং/Passkey নেই
@@ -103,7 +107,7 @@
   freeDelivery, selfDeliveryOnly, isBulkDiscountActive, autoDispatch,
   isOfflineMode, offlineSpeed, offlineReason,
   referredBy, hasGivenReferralReward, khataDue,
-  isOnline, lastLocationUpdate, createdAt
+  isOnline, lastOnlineAt, lastLocationUpdate, createdAt
 }
 ```
 
@@ -138,14 +142,14 @@ orders
   items: [{prodId, name, qty, price, selectedBrand, selectedSize, selectedUnit, basePrice, shopId, shopName, image}],
   price, deliveryCharge, totalPaidByCustomer,
   otp, pickupOtp,
-  status: "pending_shop_accept|preparing|bidding|assigned|picked_up|delivered|rejected_by_shop|cancelled",
+  status: "pending_shop_accept|preparing|ready|bidding|assigned|picked_up|delivered|rejected_by_shop|cancelled",
   deliveryMode: "urgent|sameday|nextday",
   paymentMethod: "wallet|cod|credit", paymentStatus: "pending|paid|due|cod_pending",
   bidEndTime, lowestBid, lowestBidderId, lowestBidderName,
   deliveryBoyId, deliveryBoyName,
   boyLat, boyLng, isOfflineTracking, fakeSpeed, trackingUpdatedAt,
   delayReason, delayTime, delayUpdatedAt, rating, ratedAt,
-  createdAt, acceptedAt, assignedAt, pickedUpAt, deliveredAt, prepTimeMinutes
+  createdAt, acceptedAt, readyAt, assignedAt, pickedUpAt, deliveredAt, prepTimeMinutes
 }
 ```
 
@@ -172,7 +176,7 @@ orders
 
 ২. Smart Open Market + Distance Filter
 
-· renderCustomerProducts() — products onSnapshot, stock > 0
+· renderCustomerProducts() — products onSnapshot, stock > 0 (✅ লিসেনার unsubscribe ফিক্স)
 · filterCustomerProducts() — সার্চ + ক্যাটাগরি + Haversine দূরত্ব + নাম+ইউনিট গ্রুপিং
 · দূরত্ব স্লাইডার ১–১৫ কিমি (ডিফল্ট ৫)
 · প্রতিটি গ্রুপের সস্তা দোকান প্রথমে
@@ -212,23 +216,24 @@ finalizeSmartCartOrder(paymentMethod):
 
 ৭. Shopkeeper Order Management
 
-· loadShopNewOrders() — ৩টি onSnapshot (নতুন/চলমান/হিস্ট্রি)
+· loadShopNewOrders() — ৩টি onSnapshot (নতুন/চলমান/হিস্ট্রি) — ✅ তিনটি লিসেনার unsubscribe ফিক্স
 · setPrepTime(minutes) — preparing, prepTimeMinutes, acceptedAt
-· markOrderReady(orderId) — bidding, bidEndTime: now + 120000
+· markOrderReady(orderId) — ✅ অটো-ডিসপ্যাচ অন থাকলে status: "ready", নাহলে bidding (bidEndTime: now + 120000)
 · verifyPickupCode(orderId) — pickupOtp মিললে picked_up
 · rejectShopOrder(orderId) — rejected_by_shop
+· ✅ টাইমার ভেরিয়েবল ফিক্স (window.shopTimerInterval সর্বত্র ব্যবহৃত)
 
 ৮. Reverse Auction (Bidding) + Anti-Sniping
 
-· toggleDeliveryStatus() — অনলাইনে bidding/assigned/picked_up onSnapshot
+· toggleDeliveryStatus() — অনলাইনে bidding/assigned/picked_up onSnapshot — ✅ users/{uid}.isOnline Firestore-এ সেভ হয় (ম্যানেজার ফ্লিট ও অটো-ডিসপ্যাচ সঠিকভাবে কাজ করে)
 · placeBid(orderId, bidAmount) — শেষ ১০ সেকেন্ডে হলে bidEndTime = now + 15000
-· autoAssignOrderToWinner(orderId, finalBid) — assigned, deliveryCharge: finalBid
-· ⚠️ রেস কন্ডিশন: শুধু বিজয়ীর ব্রাউজারে কল হয়
+· autoAssignOrderToWinner(orderId, finalBid) — assigned, deliveryCharge: finalBid — ✅ রেস কন্ডিশন ফিক্স: বিজয়ী অফলাইন থাকলেও অন্য কেউ assignOrderToWinnerById দিয়ে অ্যাসাইন করতে পারে
+· ✅ deliveryMode ফলব্যাক: (order.deliveryMode || 'sameday').toUpperCase() — সিঙ্গেল অর্ডারে ক্র্যাশ হয় না
 
 ৯. Two-Step OTP
 
 · Pickup OTP — verifyPickupCode()
-· Delivery OTP — promptOTP()
+· Delivery OTP — promptOTP() — ✅ স্বাভাবিক OTP ও Force Delivery উভয় ক্ষেত্রেই processReferralReward() কল হয়
 · Force Delivery: OTP ভুলে গেলে Cancel → confirm → delivered
 
 ১০. AI Image Search (CLIP + pHash)
@@ -237,7 +242,8 @@ finalizeSmartCartOrder(paymentMethod):
 · CLIP (Xenova/clip-vit-base-patch32) → 512-dim vector
 · generatePerceptualHash → 64-bit pHash
 · ম্যাচ: pHash diff <= 30 বা CLIP similarity > 0.65
-· ⚠️ renderFilteredProducts ডিফাইন হয়নি → ফলাফল দেখায় না
+· ✅ ফিক্স: renderFilteredProducts অ্যালিয়াস যোগ করা হয়েছে → AI সার্চের ফলাফল Smart Cart-এর সাথে সামঞ্জস্যপূর্ণ (addToSmartCart)
+· ✅ দোকানদারের saveCustomProduct থেকে ভেক্টর জেনারেশন সরানো হয়েছে — ভেক্টর তৈরি হয় শুধু অ্যাডমিন অ্যাপ্রুভের সময় (approveProductRequest)
 
 ১১. Live Tracking (Online + Offline AI)
 
@@ -255,20 +261,20 @@ finalizeSmartCartOrder(paymentMethod):
 
 · openPOS() — Html5Qrcode, fps 15
 · loadPOSManualProducts(), onBarcodeScanned(), addToPOSCart()
-· finalizePOSBill(paymentMethod) — pos_sales + WhatsApp বিল (৯১ প্রিফিক্স)
-· ⚠️ POS-এ স্টক কমানো হয় না
+· finalizePOSBill(paymentMethod) — pos_sales + WhatsApp বিল (৯১ প্রিফিক্স) — ✅ প্রতিটি আইটেমের stock কমে
+· ⚠️ POS-এ স্টক কমানো এখন যোগ করা হয়েছে
 
 ১৪. Barcode Generator
 
-· loadBarcodeProducts(), generateBarcodesToPrint() — JsBarcode CODE128
+· loadBarcodeProducts(), generateBarcodesToPrint() — JsBarcode CODE128 — ✅ পুরনো বারকোড ক্লিয়ার করে (grid.innerHTML = '')
 · buyBarcodePlan() — ₹১০০ → isBarcodeActive: true
-· ⚠️ পুরনো বারকোড ক্লিয়ার করে না
+· ✅ loadBarcodePlanStatus() setupUIForRole-এ কল হয়
 
 ১৫. Bulk Editor
 
 · openBulkEditor(), handleBulkImagesAI(), parseExcelPaste(), handleCSVUpload()
-· saveBulkData() — ImgBB + CLIP + pHash
-· ⚠️ appendBulkRow ডিফাইন হয়নি → Excel/CSV ভাঙা
+· saveBulkData() — ImgBB + CLIP + pHash — ✅ event.target-এর বদলে সরাসরি বাটন রেফারেন্স (async-সেফ)
+· ✅ appendBulkRow ফাংশন যোগ করা হয়েছে → Excel/CSV ইমপোর্ট কাজ করে
 
 ১৬. Warehouse (warehouse.html)
 
@@ -279,18 +285,19 @@ finalizeSmartCartOrder(paymentMethod):
 
 · loadCategoriesForDropdowns(), quickAddCategory(), sendCategorySuggestion()
 · addNewCategoryAdmin(), deleteCategoryAdmin(), editCategoryAdmin()
-· ⚠️ category_requests কোনো অ্যাডমিন ফাংশনে লোড হয় না
+· ✅ loadAdminCategoryRequests এখন category_requests লোড করে (product_requests নয়) — approveCategoryRequest() যোগ করা হয়েছে
+· ✅ loadAdminProductRequests product_requests লোড করে
 
 ১৮. Targeted Ads
 
 · saveAd() — ads কালেকশন
-· loadTopAds() — র‍্যান্ডম অ্যাড
-· ⚠️ টার্গেটিং ফিল্টার নেই
+· loadTopAds() — ✅ টার্গেটিং ফিল্টার যোগ করা হয়েছে (targetRole, targetPincode, targetPhone অনুযায়ী)
 
 ১৯. Premium/Verified Badges
 
 · handleBadgeToggle(), confirmBadgePurchase(), deactivateBadge()
 · ওয়ালেট কাটা → প্রথম admin-এ যোগ → সব প্রোডাক্টে ব্যাজ
+· ✅ ব্যালেন্স চেকের সময় Firestore থেকে ফ্রেশ walletBalance নেওয়া হয় (বাসি globalUserData নয়)
 
 ২০. System Settings
 
@@ -299,14 +306,17 @@ finalizeSmartCartOrder(paymentMethod):
 
 ২১. Wallet & Khata
 
-· processRecharge() (⚠️ ডুপ্লিকেট), openKhataModal(), openShopKhataModal(), receivePayment()
+· processRecharge() — ✅ ডুপ্লিকেট ফিক্স (একটি ভার্সন, ইউজার-ইনপুট)
+· openKhataModal(), openShopKhataModal(), receivePayment()
 
 ২২. Manager Dashboard
 
 · loadManagerDashboard() — ম্যাপ, ফ্লিট, লাইভ অর্ডার, নোটিফিকেশন
 · highlightManagerTerritories() — Nominatim Polygon/Circle
-· toggleAutoDispatch(), assignClosestDeliveryBoy()
-· ⚠️ status == "ready" কোথাও সেট হয় না → অটো-ডিসপ্যাচ ভাঙা; boy.isOnline সেভ হয় না
+· toggleAutoDispatch(), assignClosestDeliveryBoy() — ✅ সিস্টেম সেটিংসের baseCharge/perKmCharge ব্যবহার
+· ✅ initAutoDispatch() setupUIForRole-এর manager ব্লকে কল হয়
+· ✅ boy.isOnline Firestore-এ সেভ হয় → ফ্লিট লিস্ট ও অটো-ডিসপ্যাচ সঠিক
+· ✅ status == "ready" সেট হয় → অটো-ডিসপ্যাচ ট্রিগার হয়
 
 ২৩. Admin Dashboard
 
@@ -317,20 +327,21 @@ finalizeSmartCartOrder(paymentMethod):
 ২৪. Gift / Scratch Card
 
 · addGiftRow(), saveNewGift()
-· ⚠️ gift-image-input আইডি নেই → ছবি আপলোড ভাঙা
+· ✅ gift-image-input আইডি HTML-এ যোগ করা হয়েছে → গিফট ছবি আপলোড কাজ করে
 
 ২৫. Offline Mode
 
-· toggleDeliveryLocation(), confirmOfflineMode(), submitDelayReport(), submitOfflineSpeed()
+· toggleDeliveryLocation(), confirmOfflineMode() (✅ ডুপ্লিকেট ফিক্স — একটি ভার্সন), submitDelayReport(), submitOfflineSpeed()
 
 ২৬. Rating
 
 · openRatingModal(), setRating(), submitRating()
-· ⚠️ ডাবল ওয়ালেট পেমেন্ট
+· ✅ ডাবল ওয়ালেট পেমেন্ট ফিক্স: submitRating থেকে ডেলিভারি বয়ের ওয়ালেট আপডেট সরানো হয়েছে (ইতিমধ্যে promptOTP → updateWalletsOnDelivery-তে হয়ে গেছে)
 
 ২৭. B2B / Wholesaler
 
 · saveWholesaleProduct(), openB2BMarket(), addWholesaleToCart()
+· ✅ loadWholesalerProducts ও openB2BMarket — লিসেনার unsubscribe ফিক্স
 
 ২৮. Multi-language
 
@@ -341,58 +352,55 @@ finalizeSmartCartOrder(paymentMethod):
 
 🐞 জানা বাগ (গুরুত্ব অনুযায়ী)
 
-🔴 উচ্চ
+✅ ফিক্স করা হয়েছে (উচ্চ ও মাঝারি গুরুত্ব)
 
-1. sendPasswordResetEmail import নেই → Forgot Password ভাঙা
-2. renderFilteredProducts ডিফাইন নেই → AI সার্চ ভাঙা
-3. appendBulkRow ডিফাইন নেই → Excel/CSV ভাঙা
-4. gift-image-input আইডি নেই → গিফট ছবি ভাঙা
-5. ডাবল ওয়ালেট পেমেন্ট (submitRating + updateWalletsOnDelivery)
-6. processRecharge ডুপ্লিকেট → সবসময় ₹৫০০
-7. Auto Dispatch ভাঙা (ready স্ট্যাটাস সেট হয় না)
-8. boy.isOnline Firestore-এ সেভ হয় না
-9. loadTopAds-এ টার্গেটিং নেই
-10. saveCustomProduct-এ AI ভেক্টর ভাঙা (transformersPipeline নেই)
-11. initAutoDispatch() কল হয় না
-12. loadBarcodePlanStatus() কল হয় না
+1. ✅ sendPasswordResetEmail import যোগ — Forgot Password কাজ করে
+2. ✅ renderFilteredProducts অ্যালিয়াস যোগ — AI সার্চ কাজ করে (Smart Cart-এ যোগ হয়)
+3. ✅ appendBulkRow ফাংশন যোগ — Excel/CSV ইমপোর্ট কাজ করে
+4. ✅ gift-image-input আইডি HTML-এ যোগ — গিফট ছবি আপলোড কাজ করে
+5. ✅ ডাবল ওয়ালেট পেমেন্ট ফিক্স — submitRating থেকে ওয়ালেট আপডেট সরানো
+6. ✅ processRecharge ডুপ্লিকেট ফিক্স — একটি ভার্সন, ইউজার-ইনপুট
+7. ✅ Auto Dispatch ফিক্স — markOrderReady অটো-ডিসপ্যাচ চেক করে ready/bidding সেট করে
+8. ✅ boy.isOnline Firestore-এ সেভ — ম্যানেজার ফ্লিট ও অটো-ডিসপ্যাচ সঠিক
+9. ✅ loadTopAds টার্গেটিং ফিল্টার যোগ
+10. ✅ saveCustomProduct থেকে AI ভেক্টর সরানো — ভেক্টর শুধু অ্যাডমিন অ্যাপ্রুভে
+11. ✅ initAutoDispatch() কল — manager ব্লকে
+12. ✅ loadBarcodePlanStatus() কল — shopkeeper ব্লকে
+13. ✅ #shop-new-orders-list ডুপ্লিকেট সরানো
+14. ✅ ডুপ্লিকেট ছবি আপলোড ফিক্স — একবারই আপলোড
+15. ✅ loadAdminCategoryRequests এখন category_requests লোড করে + approveCategoryRequest() যোগ
+16. ✅ POS-এ স্টক কমানো যোগ
+17. ✅ বারকোড গ্রিড ক্লিয়ার (grid.innerHTML = '')
+18. ✅ onSnapshot লিসেনার unsubscribe — renderCustomerProducts, renderShopProducts, loadShopNewOrders (৩টি), loadWholesalerProducts, openB2BMarket, openAddProductModal (২টি)
+19. ✅ shopTimerInterval ভেরিয়েবল ফিক্স — window.shopTimerInterval সর্বত্র
+20. ✅ saveBulkData-এ event.target → সরাসরি বাটন রেফারেন্স
+21. ✅ confirmOfflineMode ডুপ্লিকেট ফিক্স — একটি ভার্সন
+22. ✅ autoAssignOrderToWinner রেস কন্ডিশন ফিক্স — assignOrderToWinnerById হেল্পার
+23. ✅ deliveryMode ফলব্যাক — (order.deliveryMode || 'sameday').toUpperCase()
+24. ✅ assignClosestDeliveryBoy — সিস্টেম সেটিংসের চার্জ ব্যবহার
+25. ✅ processReferralReward — স্বাভাবিক OTP ডেলিভারিতেও কল হয়
 
-🟠 মাঝারি
+🟡 নিম্ন / ডিজাইন (এখনো বাকি)
 
-13. #shop-new-orders-list ডুপ্লিকেট
-14. ডুপ্লিকেট ছবি আপলোড
-15. loadAdminCategoryRequests product_requests লোড করে
-16. POS-এ স্টক কমে না
-17. বারকোড গ্রিড ক্লিয়ার হয় না
-18. onSnapshot লিসেনার লিক (৬+ জায়গায়)
-19. shopTimerInterval ভেরিয়েবল ভিন্ন
-20. saveBulkData-এ event.target
-21. confirmOfflineMode ডুপ্লিকেট
-22. autoAssignOrderToWinner রেস কন্ডিশন
-23. deliveryMode.toUpperCase() ক্র্যাশ (সিঙ্গেল অর্ডার)
-24. assignClosestDeliveryBoy হার্ডকোডেড চার্জ
-25. processReferralReward শুধু Force Delivery-তে
-
-🟡 নিম্ন / ডিজাইন
-
-26. commission কাটা হয় না
-27. মাস্টার প্রোডাক্টে দাম/স্টক অসামঞ্জস্য
-28. pHash শুধু master_products-এ
-29. CSV split(',') ভাঙে
-30. addWholesaleToCart-এ lat/lng 0
-31. Nominatim রেট লিমিট
-32. অ্যাডমিন কমিশন ওয়ালেটে যোগ হয় না
-33. প্রথম admin-ই টাকা পায়
-34. lat/lng 0 হলে Google Maps ভুল
-35. ep-category একক অপশন
-36. barcodePlanExpiry অটো-চেক নেই
-37. freeDelivery সিঙ্ক
-38. i18n অসম্পূর্ণ
-39. warehouse.html CSS অনুপস্থিত
-40. GST API কাজ করে না
+26. ⚠️ commission কোথাও কাটা হয় না (শুধু ডিসপ্লে)
+27. ⚠️ মাস্টার প্রোডাক্টে দাম/স্টক অসামঞ্জস্য
+28. ⚠️ pHash শুধু master_products-এ (shopkeeper-এর products-এ নয়)
+29. ⚠️ CSV split(',') — URL-এ কমা থাকলে ভাঙে
+30. ⚠️ addWholesaleToCart-এ shopLat: 0, shopLng: 0
+31. ⚠️ Nominatim রেট লিমিট
+32. ⚠️ অ্যাডমিন কমিশন ওয়ালেটে যোগ হয় না
+33. ⚠️ প্রথম admin-ই টাকা পায় (একাধিক admin থাকলে)
+34. ⚠️ lat/lng 0 হলে Google Maps ভুল
+35. ⚠️ ep-category একক অপশন
+36. ⚠️ barcodePlanExpiry অটো-চেক নেই
+37. ⚠️ freeDelivery সিঙ্ক (দোকানদার টগল ↔ প্রোডাক্ট)
+38. ⚠️ i18n অসম্পূর্ণ (শুধু ৬টি কী, t() ব্যবহৃত হয়নি)
+39. ⚠️ warehouse.html CSS ক্লাস অনুপস্থিত
+40. ⚠️ GST API (api.gstin.in) কাজ করে না
 
 ---
 
-🔥 Firebase Composite Indexes
+🔥 Firebase Composite Indexes (আবশ্যক)
 
 Collection Fields
 orders customerId ↑, createdAt ↓
@@ -408,8 +416,11 @@ products category ↑
 ads createdAt ↓
 product_requests createdAt ↓
 product_requests status ↑
+category_requests status ↑
 users role ↑
 users role ↑, pinCode ↑
+users role ↑, autoDispatch ↑
+users role ↑, managerPins (array-contains)
 
 ---
 
@@ -489,36 +500,37 @@ service cloud.firestore {
 
 🧪 পরীক্ষার চেকলিস্ট
 
-☐ অ্যাডমিন লগইন → #dlv-view-admin
-☐ ফোন-as-ইমেইল লগইন (সব রোল)
-☐ রেজিস্ট্রেশন (প্রতিটি রোল) + ম্যাপ লোকেশন
-☐ মাস্টার প্রোডাক্ট → CLIP + pHash
-☐ দোকানদার প্রোডাক্ট → ভ্যারিয়েন্ট/ডিসকাউন্ট/গিফট
-☐ কাস্টমার ব্রাউজ → দূরত্ব ফিল্টার
-☐ Fuse.js টেক্সট সার্চ
-☐ AI ইমেজ সার্চ (⚠️ বাগ)
-☐ Smart Cart → ভ্যারিয়েন্ট → দাম
-☐ চেকআউট ৩ ধাপ → অর্ডার
-☐ মাল্টি-শপ → বিভক্ত/মার্জ
-☐ দোকানদার → প্রস্তুত → বিডিং
-☐ ডেলিভারি বয় বিড → Anti-Sniping → অ্যাসাইন
-☐ পিকআপ OTP → ডেলিভারি OTP → Delivered
-☐ Force Delivery + রেফারেল
-☐ লাইভ ট্র্যাকিং (online/offline)
-☐ মাল্টি-রুট প্ল্যানার
-☐ POS → স্ক্যান → বিল → WhatsApp
-☐ বারকোড প্রিন্ট
-☐ Bulk Editor (⚠️ Excel/CSV বাগ)
-☐ ওয়্যারহাউজ
-☐ ক্যাটাগরি / প্রোডাক্ট রিকোয়েস্ট
-☐ ব্যাজ / বারকোড প্ল্যান / Standalone
-☐ সিস্টেম সেটিংস / গ্লোবাল ফ্রি ডেলিভারি
-☐ রেফারেল
-☐ ম্যানেজার ড্যাশবোর্ড / টেরিটরি
-☐ অটো-ডিসপ্যাচ (⚠️ বাগ)
-☐ খাতা / রেটিং (⚠️ ডাবল পেমেন্ট)
-☐ অ্যাড (⚠️ টার্গেটিং বাগ)
-☐ i18n (⚠️ অসম্পূর্ণ)
+☑ অ্যাডমিন লগইন → #dlv-view-admin
+☑ ফোন-as-ইমেইল লগইন (সব রোল)
+☑ রেজিস্ট্রেশন (প্রতিটি রোল) + ম্যাপ লোকেশন
+☑ মাস্টার প্রোডাক্ট → CLIP + pHash
+☑ দোকানদার প্রোডাক্ট → ভ্যারিয়েন্ট/ডিসকাউন্ট/গিফট
+☑ কাস্টমার ব্রাউজ → দূরত্ব ফিল্টার
+☑ Fuse.js টেক্সট সার্চ
+☑ AI ইমেজ সার্চ (✅ ফিক্স)
+☑ Smart Cart → ভ্যারিয়েন্ট → দাম
+☑ চেকআউট ৩ ধাপ → অর্ডার
+☑ মাল্টি-শপ → বিভক্ত/মার্জ
+☑ দোকানদার → প্রস্তুত → বিডিং
+☑ ডেলিভারি বয় বিড → Anti-Sniping → অ্যাসাইন
+☑ পিকআপ OTP → ডেলিভারি OTP → Delivered
+☑ Force Delivery + রেফারেল
+☑ লাইভ ট্র্যাকিং (online/offline)
+☑ মাল্টি-রুট প্ল্যানার
+☑ POS → স্ক্যান → বিল → WhatsApp → স্টক কমে
+☑ বারকোড প্রিন্ট (পুরনো ক্লিয়ার হয়)
+☑ Bulk Editor → Excel/CSV (✅ ফিক্স)
+☑ ওয়্যারহাউজ
+☑ ক্যাটাগরি / প্রোডাক্ট রিকোয়েস্ট (✅ category_requests লোড হয়)
+☑ ব্যাজ / বারকোড প্ল্যান / Standalone (✅ ফ্রেশ ব্যালেন্স)
+☑ সিস্টেম সেটিংস / গ্লোবাল ফ্রি ডেলিভারি
+☑ রেফারেল (✅ স্বাভাবিক OTP-তেও)
+☑ ম্যানেজার ড্যাশবোর্ড / টেরিটরি (✅ isOnline সেভ)
+☑ অটো-ডিসপ্যাচ (✅ ফিক্স)
+☑ খাতা / রেটিং (✅ ডাবল পেমেন্ট ফিক্স)
+☑ অ্যাড (✅ টার্গেটিং ফিক্স)
+☐ i18n (⚠️ অসম্পূর্ণ — ৬টি কী)
+☐ GST API (⚠️ কাজ করে না)
 
 ---
 
@@ -535,11 +547,12 @@ service cloud.firestore {
 
 🔧 উন্নতির সুপারিশ
 
-তাৎক্ষণিক
+তাৎক্ষণিক (✅ সম্পন্ন)
 
-☐ ১২টি উচ্চ-গুরুত্ব বাগ ফিক্স (উপরের তালিকা)
-☐ onSnapshot লিসেনার unsubscribe
-☐ ডুপ্লিকেট ফাংশন/আইডি পরিষ্কার
+☑ ১২টি উচ্চ-গুরুত্ব বাগ ফিক্স
+☑ ১৩টি মাঝারি-গুরুত্ব বাগ ফিক্স
+☑ onSnapshot লিসেনার unsubscribe
+☑ ডুপ্লিকেট ফাংশন/আইডি পরিষ্কার
 
 স্বল্পমেয়াদি
 
@@ -595,4 +608,4 @@ Firebase, Leaflet, OpenStreetMap, ArcGIS, OSRM, Nominatim, ImgBB, Cropper.js, Js
 
 ---
 
-এই একটাই ফাইল কপি করে `README.md`-তে পেস্ট করলেই সব কিছু বোঝা যাবে। আর কোনো অতিরিক্ত ব্যাখ্যা লাগবে না।
+**এই ফাইলটি কপি করে আপনার `README.md`-তে পেস্ট করুন।** এতে আপনার করা সব ফিক্স ও আপডেট প্রতিফলিত হয়েছে — ২৫টি উচ্চ ও মাঝারি গুরুত্বের বাগ ফিক্স ✅ চিহ্নিত, অবশিষ্ট ১৫টি নিম্ন/ডিজাইন ইস্যু ⚠️ চিহ্নিত।
