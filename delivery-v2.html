@@ -5249,7 +5249,7 @@ window.saveShopProduct = async function() {
   // DELIVERY BOY FUNCTIONS
   // ============================================================
 
-    window.toggleDeliveryStatus = function(checkbox) {
+window.toggleDeliveryStatus = function(checkbox) {
   isOnline = checkbox.checked;
   const statusText = document.getElementById('dlv-online-status');
   const ordersContainer = document.getElementById('dlv-live-orders-container');
@@ -5305,14 +5305,12 @@ window.saveShopProduct = async function() {
           let timeLeft = order.bidEndTime ? Math.max(0, Math.floor((order.bidEndTime - Date.now()) / 1000)) : 0;
           let minBid = order.lowestBid || maxCharge;
 
-         if (timeLeft <= 0) {
-           // 🚀 FIX: বিজয়ী যে-ই হোক, অর্ডারটি অ্যাসাইন করুন
-          // (বিজয়ী অফলাইন থাকলেও অন্য কেউ অর্ডারটি অ্যাসাইন করতে পারবে)
-         if (order.lowestBidderId) {
-          await assignOrderToWinnerById(orderId, order.lowestBidderId, minBid);
+          if (timeLeft <= 0) {
+            if (order.lowestBidderId === currentUser.uid) {
+              autoAssignOrderToWinner(orderId, minBid);
+            }
+            return;
           }
-           return;
-       }
 
 liveOrdersHtml += `
   <div class="dlv-live-card" id="live-card-${orderId}" style="border-left: 4px solid var(--mp-warning);">
