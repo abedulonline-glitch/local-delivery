@@ -6427,8 +6427,10 @@ function loadTopAds() {
         content.innerHTML = `<iframe src="https://www.youtube.com/embed/${vidId}?autoplay=0&controls=0" allowfullscreen></iframe>`;
       } else {
         content.innerHTML = `<div style="padding:20px; font-size:12px;">ভিডিও লিংক সঠিক নয়</div>`;
-      
-   } else if (ad.type === 'text') {
+      }
+    } 
+  
+  } else if (ad.type === 'text') {
   content.innerHTML = `
     <div class="ad-text-wrapper">
       <span class="ad-text-marquee">🔥 ${ad.text || ''} 🔥</span>
