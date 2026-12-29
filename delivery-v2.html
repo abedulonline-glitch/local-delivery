@@ -8101,32 +8101,120 @@ window.quickAddCategory = async function(catName) {
     }, 500);
   };
   
-  // ==================== MODERN POS SYSTEM (UPDATED) ====================
-  let posCart = [];
-  let html5QrCode = null;
-  let posBeep = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
-  let allPosProducts = [];
-  let posCategories = new Set();
+  // ==================== MODERN POS SYSTEM (UPDATED) ==================== let html5QrCode = null;
+let posBeep = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+let allPosProducts = [];
+let posCategories = new Set();
+let posCart = [];
+let currentPOSCategory = 'all';
+let posCameraSize = 'small'; // 'small' | 'large' | 'hidden'
+let posFloatingCam = null;
+let posDragOffset = { x: 0, y: 0 };
 
-  window.openPOS = function() {
-    document.getElementById('dlv-pos-modal').style.display = 'flex';
-    posCart = [];
-    updatePOSUI();
-    loadPOSManualProducts();
-    
+// 🚀 POS ওপেন (ফ্লোটিং ক্যামেরাসহ)
+window.openPOS = function() {
+  document.getElementById('dlv-pos-modal').style.display = 'flex';
+  posCart = [];
+  updatePOSUI();
+  loadPOSManualProducts();
+
+  // ফ্লোটিং ক্যামেরা সেটআপ
+  posFloatingCam = document.getElementById('pos-floating-camera');
+  posCameraSize = 'small';
+  posFloatingCam.style.width = '140px';
+  posFloatingCam.style.height = '140px';
+  posFloatingCam.style.display = 'block';
+  posFloatingCam.style.bottom = '180px';
+  posFloatingCam.style.right = '12px';
+  makePOSCameraDraggable();
+
+  // ক্যামেরা চালু
+  if (!html5QrCode) {
     html5QrCode = new Html5Qrcode("pos-reader");
-    const config = { fps: 15, qrbox: { width: 300, height: 120 }, aspectRatio: 1.777 };
-    
-    html5QrCode.start(
-      { facingMode: "environment" }, config,
-      onBarcodeScanned, (err) => {}
-    ).catch((err) => { console.log("Camera error:", err); });
-  };
+  }
+  const config = { fps: 15, qrbox: { width: 200, height: 80 }, aspectRatio: 1 };
+  html5QrCode.start(
+    { facingMode: "environment" }, config,
+    onBarcodeScanned, (err) => {}
+  ).catch((err) => {
+    console.log("Camera error:", err);
+    document.getElementById('pos-camera-hint').innerText = "ক্যামেরা চালু হয়নি";
+  });
+};
 
-  window.closePOS = function() {
-    document.getElementById('dlv-pos-modal').style.display = 'none';
-    if(html5QrCode) html5QrCode.stop().then(() => html5QrCode.clear()).catch(err => console.log(err));
-  };
+// 🚀 POS বন্ধ
+window.closePOS = function() {
+  document.getElementById('dlv-pos-modal').style.display = 'none';
+  stopPOSCamera();
+};
+
+// 🚀 ক্যামেরা বন্ধ
+window.stopPOSCamera = function() {
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => {
+      html5QrCode.clear();
+      html5QrCode = null;
+    }).catch(err => console.log(err));
+  }
+  if (posFloatingCam) posFloatingCam.style.display = 'none';
+};
+
+// 🚀 ক্যামেরা সাইজ টগল (ছোট ↔ বড়)
+window.togglePOSCameraSize = function() {
+  if (!posFloatingCam) return;
+  if (posCameraSize === 'small') {
+    posCameraSize = 'large';
+    posFloatingCam.style.width = '280px';
+    posFloatingCam.style.height = '280px';
+  } else {
+    posCameraSize = 'small';
+    posFloatingCam.style.width = '140px';
+    posFloatingCam.style.height = '140px';
+  }
+  // ক্যামেরা রিস্টার্ট করে নতুন সাইজে রেন্ডার
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => {
+      html5QrCode = new Html5Qrcode("pos-reader");
+      const config = { fps: 15, qrbox: { width: posCameraSize === 'small' ? 200 : 220, height: posCameraSize === 'small' ? 80 : 120 }, aspectRatio: 1 };
+      html5QrCode.start({ facingMode: "environment" }, config, onBarcodeScanned, (err) => {}).catch(e => console.log(e));
+    }).catch(e => console.log(e));
+  }
+};
+
+// 🚀 ফ্লোটিং ক্যামেরা ড্র্যাজেবল
+function makePOSCameraDraggable() {
+  const cam = posFloatingCam;
+  if (!cam) return;
+  let isDragging = false;
+  let startX, startY, startLeft, startTop;
+
+  cam.addEventListener('touchstart', (e) => {
+    if (e.target.closest('button')) return; // বাটনে ক্লিক করলে ড্র্যাগ নয়
+    isDragging = true;
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    const rect = cam.getBoundingClientRect();
+    startLeft = rect.left;
+    startTop = rect.top;
+  }, { passive: true });
+
+  cam.addEventListener('touchmove', (e) => {
+    if (!isDragging) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    cam.style.left = (startLeft + dx) + 'px';
+    cam.style.top = (startTop + dy) + 'px';
+    cam.style.right = 'auto';
+    cam.style.bottom = 'auto';
+  }, { passive: true });
+
+  cam.addEventListener('touchend', () => {
+    isDragging = false;
+  });
+}
+ 
 
   function loadPOSManualProducts() {
     const grid = document.getElementById('pos-manual-grid');
@@ -9815,32 +9903,25 @@ window.approveCategoryRequest = async function(reqId, categoryName) {
   </div>
 </div>
 
-  <!-- 🚀 Modern POS Billing Modal -->
+<!-- 🚀 Smart POS Modal (Floating Camera + Manual Search) -->
 <div id="dlv-pos-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#f0f2f5; z-index:10005; flex-direction:column;">
-  
-  <!-- POS Topbar -->
-  <div style="background:var(--mp-primary); color:white; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+
+  <!-- Topbar -->
+  <div style="background:var(--mp-primary); color:white; padding:12px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
     <h3 style="margin:0; font-size:16px;">🛒 POS বিলিং</h3>
     <button onclick="closePOS()" style="background:red; color:white; border:none; padding:6px 12px; border-radius:6px; cursor:pointer;">✖ বন্ধ</button>
   </div>
 
-  <div style="flex:1; overflow-y:auto; padding:15px; display:flex; flex-direction:column; gap:10px;">
-    
-    <!-- ক্যামেরা স্ক্যানার এরিয়া -->
-    <div style="background:white; border-radius:12px; padding:10px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
-      <div id="pos-reader" style="width:100%; max-width:400px; margin:0 auto; border-radius:8px; overflow:hidden;"></div>
-    </div>
+  <!-- মূল কন্টেন্ট এরিয়া -->
+  <div style="flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px;">
 
     <!-- ম্যানুয়াল সার্চ ও ক্যাটাগরি -->
     <div style="background:white; border-radius:12px; padding:10px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
       <input type="text" id="pos-search-input" class="dlv-input" placeholder="🔍 নাম লিখে প্রোডাক্ট খুঁজুন..." oninput="filterPOSProducts(this.value)" style="margin-bottom: 10px;">
-      
-      <!-- 🚀 ক্যাটাগরি চিপস -->
       <div id="pos-category-filters" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:5px; margin-bottom:10px; scrollbar-width:none;">
         <!-- Categories will load here -->
       </div>
-
-      <div id="pos-manual-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 200px; overflow-y: auto;">
+      <div id="pos-manual-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 180px; overflow-y: auto;">
         <!-- Products will load here -->
       </div>
     </div>
@@ -9849,22 +9930,35 @@ window.approveCategoryRequest = async function(reqId, categoryName) {
     <div style="background:white; border-radius:12px; padding:10px; flex:1; min-height:150px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
       <h4 style="margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:5px;">কার্ট (<span id="pos-cart-count">0</span> আইটেম)</h4>
       <div id="pos-cart-list">
-        <div style="text-align:center; color:#999; font-size:13px; padding:20px;">কোনো প্রোডাক্ট স্ক্যান করা হয়নি।</div>
+        <div style="text-align:center; color:#999; font-size:13px; padding:20px;">কোনো প্রোডাক্ট স্ক্যান করা হয়নি।</div>
       </div>
     </div>
   </div>
 
   <!-- বিলের সামারি (নিচে ফিক্সড) -->
-  <div style="background:white; padding:15px; box-shadow:0 -2px 10px rgba(0,0,0,0.1);">
+  <div style="background:white; padding:15px; box-shadow:0 -2px 10px rgba(0,0,0,0.1); flex-shrink:0;">
     <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:bold; margin-bottom:15px;">
       <span>সর্বমোট:</span>
       <span id="pos-total-amount" style="color:var(--mp-danger);">₹0.00</span>
     </div>
     <div style="display:flex; gap:10px;">
-      <button class="mp-btn" style="background:#e8f0fe; color:var(--mp-primary); margin:0;" onclick="clearPOSCart()">🗑️ ক্লিয়ার</button>
+      <button class="mp-btn" style="background:#e8f0fe; color:var(--mp-primary); margin:0;" onclick="clearPOSCart()">🗑️ ক্লিয়ার</button>
       <button class="mp-btn" style="background:#0f9d58; color:white; margin:0; flex:2;" onclick="openPOSPaymentModal()">💵 পেমেন্ট ও বিল</button>
     </div>
   </div>
+
+  <!-- 🚀 ফ্লোটিং ক্যামেরা স্ক্যানার (ড্র্যাজেবল) -->
+  <div id="pos-floating-camera" style="position:fixed; bottom:180px; right:12px; width:140px; height:140px; background:black; border-radius:12px; overflow:hidden; box-shadow:0 4px 12px rgba(0,0,0,0.4); z-index:10010; cursor:move; border:2px solid white;">
+    <div id="pos-reader" style="width:100%; height:100%;"></div>
+    <div id="pos-camera-controls" style="position:absolute; top:4px; right:4px; display:flex; gap:4px;">
+      <button onclick="togglePOSCameraSize()" style="background:rgba(0,0,0,0.6); color:white; border:none; border-radius:50%; width:24px; height:24px; font-size:12px; cursor:pointer;" title="বড়/ছোট করুন">⤢</button>
+      <button onclick="stopPOSCamera()" style="background:rgba(255,0,0,0.8); color:white; border:none; border-radius:50%; width:24px; height:24px; font-size:12px; cursor:pointer;" title="বন্ধ করুন">✖</button>
+    </div>
+    <div id="pos-camera-hint" style="position:absolute; bottom:4px; left:0; right:0; text-align:center; color:white; font-size:9px; background:rgba(0,0,0,0.5); padding:2px;">
+      বারকোড দেখান
+    </div>
+  </div>
+
 </div>
 
 <!-- POS Payment Modal (আপডেট করা) -->
