@@ -30,6 +30,7 @@
   window.RawImage = RawImage;
   env.allowLocalModels = false;
 </script>
+
 <style>
   /* ============================================================
      MARKETPLACE & DELIVERY APP STYLES
@@ -47,7 +48,7 @@
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--mp-bg); color: var(--mp-text); min-height: 100vh; padding-bottom: 80px; }
-  
+
   /* Loader */
   #dlv-loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; display: flex; justify-content: center; align-items: center; z-index: 9999; flex-direction: column; }
   .dlv-spinner { border: 4px solid #f3f3f3; border-top: 4px solid var(--mp-primary); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 15px; }
@@ -56,24 +57,24 @@
   /* Topbar */
   .mp-topbar { background: linear-gradient(135deg, var(--mp-primary), #4285f4); color: white; padding: 12px 14px; position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
   .mp-topbar h2 { font-size: 15px; font-weight: 600; }
-  
+
   /* Layout */
   .mp-container { padding: 14px; max-width: 750px; margin: 0 auto; }
-  
+
   /* Cards */
   .mp-card { background: var(--mp-card-bg); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
   .mp-card h3 { font-size: 15px; color: var(--mp-text); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
-  
+
   /* Wallet Header */
   .dlv-wallet-header { background: linear-gradient(135deg, #1a73e8, #4285f4); color: white; padding: 20px; border-radius: 12px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
   .dlv-wallet-balance { font-size: 24px; font-weight: bold; margin-top: 4px; }
-  
+
   /* Buttons */
   .mp-btn { border: none; padding: 11px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; width: 100%; margin-bottom: 10px; }
   .mp-btn-primary { background: var(--mp-primary); color: white; }
   .mp-btn-success { background: var(--mp-success); color: white; }
   .mp-btn-danger { background: var(--mp-danger); color: white; }
-  
+
   /* Hidden utility */
   .mp-hidden { display: none !important; }
   .dlv-dashboard-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: var(--mp-primary); }
@@ -83,7 +84,7 @@
   .dlv-modal-overlay.active { display: flex; }
   .dlv-modal-content { background: white; border-radius: 14px; width: 100%; max-width: 400px; padding: 20px; position: relative; animation: slideUp 0.3s ease-out; }
   .dlv-modal-close { position: absolute; top: 15px; right: 15px; font-size: 24px; color: #666; cursor: pointer; }
-  
+
   /* Product Grid */
   .dlv-search-box { width: 100%; padding: 12px; border: 1px solid #dadce0; border-radius: 8px; font-size: 14px; margin-bottom: 15px; }
   .dlv-product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -93,33 +94,31 @@
   .dlv-add-btn { background: #e8f0fe; color: var(--mp-primary); border: none; padding: 8px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-top: auto; }
 
   /* ============================================================
-     PROFESSIONAL MARKETPLACE UI (UPDATED)
+     PROFESSIONAL MARKETPLACE UI
      ============================================================ */
   .dlv-search-container { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 5px; scrollbar-width: none; }
   .dlv-search-container::-webkit-scrollbar { display: none; }
   .dlv-cat-chip { padding: 6px 14px; background: #f1f3f4; border-radius: 20px; font-size: 12px; white-space: nowrap; cursor: pointer; border: 1px solid #dadce0; color: #333; }
   .dlv-cat-chip.active { background: var(--mp-primary); color: white; border-color: var(--mp-primary); }
-  
+
   .dlv-product-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   @media (min-width: 600px) { .dlv-product-grid { grid-template-columns: repeat(3, 1fr); } }
-  
+
   .dlv-product-card { background: white; border: 1px solid #e0e0e0; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; position: relative; }
-  
-  /* ইমেজের সাইজ ফিক্স করা হলো */
   .dlv-product-img-wrap { width: 100%; aspect-ratio: 1 / 1; background: #f8f9fa; border-radius: 8px; overflow: hidden; position: relative; margin-bottom: 8px; }
   .dlv-product-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
-  
+
   /* গ্রেড ও স্টক ব্যাজ */
   .dlv-badge-grade { position: absolute; top: 6px; left: 6px; background: rgba(26, 115, 232, 0.9); color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
   .dlv-badge-stock { position: absolute; top: 6px; right: 6px; background: rgba(15, 157, 88, 0.9); color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
   .dlv-badge-stock.out { background: rgba(217, 48, 37, 0.9); }
-  
+
   .dlv-product-name { font-size: 13px; font-weight: 600; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
   .dlv-product-meta { font-size: 10px; color: #666; margin-bottom: 5px; display: flex; justify-content: space-between; }
   .dlv-product-price { font-size: 16px; font-weight: bold; color: var(--mp-primary); margin-top: auto; margin-bottom: 8px; }
   .dlv-add-btn { background: #e8f0fe; color: var(--mp-primary); border: none; padding: 8px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; width: 100%; transition: 0.2s; }
   .dlv-add-btn:active { transform: scale(0.95); }
-  
+
   /* Shopkeeper Items */
   .shop-prod-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #eee; }
   .prod-img-thumb { width: 45px; height: 45px; border-radius: 8px; object-fit: cover; background: #f0f2f5; display: flex; justify-content: center; align-items: center; font-size: 20px; }
@@ -127,12 +126,12 @@
   .prod-title { font-size: 14px; font-weight: 600; color: var(--mp-text); }
   .prod-price { font-size: 13px; font-weight: bold; color: var(--mp-primary); }
   .prod-stock { font-size: 11px; color: var(--mp-text-light); }
-  
+
   /* Forms */
   .dlv-form-group { margin-bottom: 15px; }
   .dlv-form-group label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 6px; }
   .dlv-input { width: 100%; padding: 10px; border: 1px solid #dadce0; border-radius: 8px; font-size: 14px; }
-  
+
   /* Delivery Boy Toggle */
   .dlv-status-toggle { display: flex; justify-content: space-between; align-items: center; background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
   .dlv-switch { position: relative; display: inline-block; width: 50px; height: 26px; }
@@ -154,99 +153,121 @@
   @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
   /* ============================================================
-     PART 1: AD BANNER & REGISTRATION STYLES
+     PART 1: RESPONSIVE MULTI-AD CAROUSEL & REGISTRATION STYLES
      ============================================================ */
-   { margin-bottom: 14px; border-radius: 12px; overflow: hidden; position: relative; height: 120px; background: #e8f0fe; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-   img,  iframe { width: 100%; height: 100%; object-fit: cover; border: none; }
-  .dlv-ad-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.6); color: white; padding: 2px 8px; border-radius: 10px; font-size: 10px; z-index: 2; }
-   { height: 110px; }
- /* 🚀 অ্যাড টেক্সট অ্যানিমেশন */
-@keyframes adMarquee {
-  0%   { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
-}
-.ad-text-marquee {
-  display: inline-block;
-  white-space: nowrap;
-  animation: adMarquee 12s linear infinite;
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: 0.3px;
-}
-  /* 🚀 Responsive Ad Banner */
-.dlv-ad-banner {
-  margin-bottom: 14px;
-  border-radius: 12px;
-  overflow: hidden;
-  position: relative;
-  background: #e8f0fe;
-  display: none; /* JS ছাড়া হাইড থাকবে */
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  min-height: 80px;
-  max-height: 220px;
-}
-.dlv-ad-banner.show { display: flex; }
+  .dlv-ad-banner {
+    margin: 0 auto 14px auto;
+    width: 100%;
+    max-width: 750px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    background: #e8f0fe;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    min-height: 85px;
+    max-height: 210px;
+  }
+  .dlv-ad-banner.show { display: flex; }
 
-/* ইমেজ/ভিডিও টাইপের জন্য */
-.dlv-ad-banner.type-image,
-.dlv-ad-banner.type-video {
-  aspect-ratio: 16 / 7;
-  max-height: 200px;
-}
-.dlv-ad-banner img,
-.dlv-ad-banner iframe {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border: none;
-  display: block;
-}
-.dlv-ad-banner iframe {
-  aspect-ratio: 16 / 9;
-  height: auto;
-}
+  #ad-content {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
 
-/* টেক্সট টাইপের জন্য */
-.dlv-ad-banner.type-text {
-  height: 90px;
-  max-height: 100px;
-  background: linear-gradient(90deg, #1a73e8, #7b1fa2, #d93025);
-  background-size: 200% 200%;
-  animation: adBgShift 6s ease infinite;
-  color: white;
-  padding: 0 10px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-}
+  .dlv-ad-banner.type-image,
+  .dlv-ad-banner.type-video {
+    aspect-ratio: 16 / 7;
+    max-height: 190px;
+  }
+  .dlv-ad-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .dlv-ad-banner iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
 
-.ad-text-marquee {
-  display: inline-block;
-  white-space: nowrap;
-  animation: adMarquee 14s linear infinite;
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: 0.3px;
-}
-.ad-text-wrapper {
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-@keyframes adMarquee {
-  0%   { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
-}
-@keyframes adBgShift {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-  
+  .dlv-ad-banner.type-text {
+    height: 92px;
+    background: linear-gradient(90deg, #1a73e8, #7b1fa2, #d93025);
+    background-size: 200% 200%;
+    animation: adBgShift 6s ease infinite;
+    color: white;
+    padding: 0 12px;
+  }
+  .ad-text-wrapper {
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+  .ad-text-marquee {
+    display: inline-block;
+    white-space: nowrap;
+    animation: adMarquee 14s linear infinite;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.3px;
+  }
+
+  /* 🚀 অ্যাড কাউন্টার ও ডটস */
+  .dlv-ad-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(0,0,0,0.65);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    z-index: 5;
+  }
+  .ad-dots {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 5px;
+    z-index: 5;
+  }
+  .ad-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.55);
+    cursor: pointer;
+    border: 1px solid rgba(0,0,0,0.25);
+    transition: 0.2s;
+  }
+  .ad-dot.active {
+    background: #ffd700;
+    transform: scale(1.25);
+  }
+
+  @keyframes adMarquee {
+    0%   { transform: translateX(100%); }
+    100% { transform: translateX(-100%); }
+  }
+  @keyframes adBgShift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
   /* ম্যাপ পিন উইজেট */
   #reg-map-container { height: 150px; width: 100%; border-radius: 8px; border: 1px solid #ccc; margin-top: 5px; display: none; }
 
@@ -259,7 +280,7 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: var(--mp-primary); cursor: pointer; margin-top: -8px; }
   input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #dadce0; border-radius: 2px; }
   .dlv-distance-val { font-weight: bold; color: var(--mp-primary); font-size: 14px; }
-  
+
   /* Shop Selector Bottom Sheet */
   .dlv-shop-list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #eee; }
   .dlv-shop-list-item:last-child { border-bottom: none; }
@@ -283,19 +304,12 @@
   }
 
   @keyframes pulse {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.1); opacity: 0.7; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-  @media print {
-    body * { visibility: hidden; }
-    #barcode-print-area, #barcode-print-area * { visibility: visible; }
-    #barcode-print-area { position: absolute; left: 0; top: 0; width: 100%; }
-    .no-print { display: none !important; }
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
   }
-  
-  /* 🚀 বারকোড প্রিন্ট এরিয়া ফিক্স */
+
+  /* 🚀 বারকোড প্রিন্ট এরিয়া ফিক্স */
   #barcode-print-area {
     width: 100%;
     max-width: 100%;
@@ -303,14 +317,12 @@
     background: white;
     padding: 10px;
   }
-
   #barcode-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr); /* ৩টি কলাম হবে যাতে স্ক্রিনের বাইরে না যায় */
+    grid-template-columns: repeat(3, 1fr);
     gap: 10px;
     width: 100%;
   }
-
   .barcode-sticker {
     border: 1px solid #ccc;
     padding: 5px;
@@ -321,13 +333,11 @@
     background: white;
     max-width: 100%;
   }
-
   .barcode-sticker svg {
-    max-width: 100%; /* SVG যেন বক্সের বাইরে না যায় */
+    max-width: 100%;
     height: auto;
   }
 
-  /* 🚀 প্রিন্ট CSS (শুধু বারকোড প্রিন্ট হবে) */
   @media print {
     body * { visibility: hidden; }
     #barcode-print-area, #barcode-print-area * { visibility: visible; }
@@ -335,52 +345,52 @@
     .no-print { display: none !important; }
   }
 
-/* 🚀 হেডারের স্মার্ট ওয়ালেট */
-.smart-wallet-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #ffd700, #ffb300);
-  color: #3e2723;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55);
-  animation: walletGlow 2s ease-in-out infinite;
-  transition: transform 0.15s ease;
-  user-select: none;
-}
-.smart-wallet-btn:active {
-  transform: scale(0.95);
-}
-.smart-wallet-icon {
-  font-size: 15px;
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.3));
-}
-.smart-wallet-amount {
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.2px;
-}
-.smart-wallet-plus {
-  background: #3e2723;
-  color: #ffd700;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
-  font-weight: 900;
-}
-@keyframes walletGlow {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55); }
-  50%      { box-shadow: 0 0 0 4px rgba(255,235,130,0.55), 0 4px 14px rgba(255,193,7,0.85); }
-}
-
+  /* 🚀 হেডারের স্মার্ট ওয়ালেট */
+  .smart-wallet-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #ffd700, #ffb300);
+    color: #3e2723;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55);
+    animation: walletGlow 2s ease-in-out infinite;
+    transition: transform 0.15s ease;
+    user-select: none;
+  }
+  .smart-wallet-btn:active {
+    transform: scale(0.95);
+  }
+  .smart-wallet-icon {
+    font-size: 15px;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,0.3));
+  }
+  .smart-wallet-amount {
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.2px;
+  }
+  .smart-wallet-plus {
+    background: #3e2723;
+    color: #ffd700;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+    font-weight: 900;
+  }
+  @keyframes walletGlow {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55); }
+    50%      { box-shadow: 0 0 0 4px rgba(255,235,130,0.55), 0 4px 14px rgba(255,193,7,0.85); }
+  }
 </style>
+  
 </head>
 <body>
 
