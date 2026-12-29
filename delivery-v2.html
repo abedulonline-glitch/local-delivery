@@ -764,31 +764,31 @@
   
   <!-- ব্যাজ স্ট্যাটাস ও টগল -->
   <div class="mp-card" style="border-left: 4px solid var(--mp-primary); background: #e8f0fe;">
-    <h3>🌟 আপনার দোকানের স্ট্যাটাস</h3>
-    <p style="font-size: 12px; color: #555; margin-bottom: 15px;">বেশি কাস্টমার পেতে ব্যাজ চালু করুন। ব্যাজ চালু করলে কাস্টমার সার্চে আপনার দোকান সবার উপরে থাকবে।</p>
-    
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-      <div>
-        <div style="font-size: 14px; font-weight: bold;">🌟 প্রিমিয়াম ব্যাজ</div>
-        <div style="font-size: 11px; color: #666;">ফি: ₹৫০০ / ৩০ দিন</div>
-      </div>
-      <label class="dlv-switch">
-        <input type="checkbox" id="toggle-premium" onchange="handleBadgeToggle('isPremium', this.checked, 500, this)">
-        <span class="dlv-slider"></span>
-      </label>
-    </div>
+  <h3>🌟 আপনার দোকানের স্ট্যাটাস</h3>
+  <p style="font-size: 12px; color: #555; margin-bottom: 15px;">বেশি কাস্টমার পেতে ব্যাজ চালু করুন। ব্যাজ চালু করলে কাস্টমার সার্চে আপনার দোকান সবার উপরে থাকবে।</p>
 
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-      <div>
-        <div style="font-size: 14px; font-weight: bold;">✅ ভেরিফাইড ব্যাজ</div>
-        <div style="font-size: 11px; color: #666;">ফি: ₹২০০ / ৩০ দিন</div>
-      </div>
-      <label class="dlv-switch">
-        <input type="checkbox" id="toggle-verified" onchange="handleBadgeToggle('isVerified', this.checked, 200, this)">
-        <span class="dlv-slider"></span>
-      </label>
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <div>
+      <div style="font-size: 14px; font-weight: bold;">🌟 প্রিমিয়াম ব্যাজ</div>
+      <div style="font-size: 11px; color: #666;">ফি: ₹<span id="premium-fee-display">500</span> / ৩০ দিন</div>
     </div>
+    <label class="dlv-switch">
+      <input type="checkbox" id="toggle-premium" onchange="handleBadgeToggle('isPremium', this.checked, 0, this)">
+      <span class="dlv-slider"></span>
+    </label>
   </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+    <div>
+      <div style="font-size: 14px; font-weight: bold;">✅ ভেরিফাইড ব্যাজ</div>
+      <div style="font-size: 11px; color: #666;">ফি: ₹<span id="verified-fee-display">200</span> / ৩০ দিন</div>
+    </div>
+    <label class="dlv-switch">
+      <input type="checkbox" id="toggle-verified" onchange="handleBadgeToggle('isVerified', this.checked, 0, this)">
+      <span class="dlv-slider"></span>
+    </label>
+  </div>
+</div>
 
   <!-- 🚀 বারকোড সাবস্ক্রিপশন প্ল্যান -->
   <div class="mp-card" style="border-left: 4px solid #f9a825;">
@@ -6047,6 +6047,12 @@ window.promptOTP = async function(orderId) {
 
   // ১. টগল করলে মডাল ওপেন করা
 window.handleBadgeToggle = async function(badgeType, isChecked, price, toggleEl) {
+ const feeMap = {
+  isPremium: (globalSettings && globalSettings.premiumFee) || 500,
+  isVerified: (globalSettings && globalSettings.verifiedFee) || 200
+};
+price = feeMap[badgeType] || price;
+  
   if (!isChecked) {
     deactivateBadge(badgeType);
     return;
@@ -6105,9 +6111,13 @@ window.handleBadgeToggle = async function(badgeType, isChecked, price, toggleEl)
       }
 
       // গ) দোকানদারের প্রোফাইল আপডেট
+       const expiryDate = new Date();
+    expiryDate.setDate(expiryDate.getDate() + 30); // ৩০ দিনের মেয়াদ
+
       await updateDoc(shopRef, {
         [pendingBadgeType]: true,
-        walletBalance: newBal
+       [pendingBadgeType + 'Expiry']: expiryDate, // premiumExpiry বা verifiedExpiry
+         walletBalance: newBal
       });
 
       // ঘ) অ্যাডমিনের ওয়ালেটে টাকা যোগ করা
@@ -6151,13 +6161,16 @@ window.handleBadgeToggle = async function(badgeType, isChecked, price, toggleEl)
   };
 
   // ৪. ব্যাজ বন্ধ করা (যদি দোকানদার চায়)
-  async function deactivateBadge(badgeType) {
-    if(!confirm("আপনি কি এই ব্যাজটি বন্ধ করতে চান? (টাকা ফেরত দেওয়া হবে না)")) {
-       loadShopBadgeStatus(); // টগল আগের অবস্থায় ফিরিয়ে আনবে
-       return;
-    }
+  async function deactivateBadge(badgeType, silent = false) {
+  if(!silent && !confirm("আপনি কি এই ব্যাজটি বন্ধ করতে চান? (টাকা ফেরত দেওয়া হবে না)")) {
+     loadShopBadgeStatus();
+     return;
+  }
     try {
-      await updateDoc(doc(db, "users", currentUser.uid), { [badgeType]: false });
+     await updateDoc(doc(db, "users", currentUser.uid), {
+  [badgeType]: false,
+  [badgeType + 'Expiry']: null
+});
       
       // প্রোডাক্ট থেকেও বন্ধ করা
       const prodQuery = query(collection(db, "products"), where("shopId", "==", currentUser.uid));
@@ -6177,6 +6190,29 @@ window.handleBadgeToggle = async function(badgeType, isChecked, price, toggleEl)
  
       // ৫. দোকানদারের ব্যাজ স্ট্যাটাস ও টগল আপডেট করা (কম্বাইন্ড)
   function loadShopBadgeStatus() {
+    // ডায়নামিক ফি ডিসপ্লে আপডেট
+const pf = document.getElementById('premium-fee-display');
+const vf = document.getElementById('verified-fee-display');
+if (pf) pf.innerText = (globalSettings && globalSettings.premiumFee) || 500;
+if (vf) vf.innerText = (globalSettings && globalSettings.verifiedFee) || 200;
+    // 🚀 মেয়াদ শেষ হলে স্বয়ংক্রিয়ভাবে বন্ধ করুন
+(async () => {
+  let changed = false;
+  if (globalUserData.isPremium && globalUserData.premiumExpiry) {
+    const exp = globalUserData.premiumExpiry.toDate ? globalUserData.premiumExpiry.toDate() : new Date(globalUserData.premiumExpiry);
+    if (exp < new Date()) {
+      await deactivateBadge('isPremium', true); // silent mode
+      changed = true;
+    }
+  }
+  if (globalUserData.isVerified && globalUserData.verifiedExpiry) {
+    const exp = globalUserData.verifiedExpiry.toDate ? globalUserData.verifiedExpiry.toDate() : new Date(globalUserData.verifiedExpiry);
+    if (exp < new Date()) {
+      await deactivateBadge('isVerified', true);
+      changed = true;
+    }
+  }
+})();
     if (!globalUserData) return;
 
     // ১. টগল বাটন আপডেট করা
