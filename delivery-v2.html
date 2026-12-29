@@ -389,6 +389,41 @@
     0%, 100% { box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55); }
     50%      { box-shadow: 0 0 0 4px rgba(255,235,130,0.55), 0 4px 14px rgba(255,193,7,0.85); }
   }
+
+/* 🚀 ভিডিও অ্যাড সাউন্ড কন্ট্রোল */
+.ad-sound-control {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0,0,0,0.65);
+  padding: 4px 8px;
+  border-radius: 20px;
+  color: white;
+}
+.ad-sound-btn {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+.ad-volume-slider {
+  width: 60px;
+  height: 4px;
+  accent-color: #ffd700;
+  cursor: pointer;
+  display: none;
+}
+.ad-sound-control.unmuted .ad-volume-slider {
+  display: block;
+}
+  
 </style>
   
 </head>
@@ -6571,27 +6606,101 @@ function loadTopAds() {
       }
 
       if (ad.type === 'video') {
-        container.classList.add('type-video');
-        let vidId = '';
-        if (ad.url.includes('youtube.com/watch')) vidId = ad.url.split('v=')[1]?.split('&')[0];
-        else if (ad.url.includes('youtu.be/')) vidId = ad.url.split('youtu.be/')[1]?.split('?')[0];
+  container.classList.add('type-video');
+  let vidId = '';
+  if (ad.url.includes('youtube.com/watch')) vidId = ad.url.split('v=')[1]?.split('&')[0];
+  else if (ad.url.includes('youtu.be/')) vidId = ad.url.split('youtu.be/')[1]?.split('?')[0];
 
-        if (!vidId) { nextSlide(); return; }
+  if (!vidId) { nextSlide(); return; }
 
-        contentEl.innerHTML = `
-          <iframe id="ad-youtube-frame" src="https://www.youtube.com/embed/${vidId}?autoplay=1&mute=1&controls=0&rel=0&enablejsapi=1&playsinline=1" allowfullscreen></iframe>
-          ${dotsHtml}
-        `;
+  contentEl.innerHTML = `
+    <iframe id="ad-youtube-frame" src="https://www.youtube.com/embed/${vidId}?autoplay=1&mute=1&controls=0&rel=0&enablejsapi=1&playsinline=1" allowfullscreen></iframe>
+    <div class="ad-sound-control" id="ad-sound-box">
+      <button class="ad-sound-btn" id="ad-sound-btn" title="সাউন্ড চালু/বন্ধ">🔇</button>
+      <input type="range" id="ad-volume-slider" class="ad-volume-slider" min="0" max="100" value="60">
+    </div>
+    ${dotsHtml}
+  `;
 
-        // ভিডিও এন্ড ইভেন্ট শোনা (YouTube postMessage API)
-        const iframe = document.getElementById('ad-youtube-frame');
-        if (iframe) {
-          iframe.onload = () => {
-            try {
-              iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'ad-youtube-frame', channel: 'widget' }), '*');
-            } catch(e) {}
-          };
-        }
+  const iframe = document.getElementById('ad-youtube-frame');
+  const soundBox = document.getElementById('ad-sound-box');
+  const soundBtn = document.getElementById('ad-sound-btn');
+  const volSlider = document.getElementById('ad-volume-slider');
+  let isMuted = true;
+
+  function sendYTCommand(func, args = []) {
+    if (!iframe || !iframe.contentWindow) return;
+    iframe.contentWindow.postMessage(
+      JSON.stringify({ event: 'command', func: func, args: args }),
+      '*'
+    );
+  }
+
+  // iframe লোড হলে listening চালু
+  if (iframe) {
+    iframe.onload = () => {
+      try {
+        iframe.contentWindow.postMessage(
+          JSON.stringify({ event: 'listening', id: 'ad-youtube-frame', channel: 'widget' }),
+          '*'
+        );
+        // প্রাথমিকভাবে মিউট ও ভলিউম সেট
+        sendYTCommand('mute');
+        sendYTCommand('setVolume', [60]);
+      } catch(e) {}
+    };
+  }
+
+  // সাউন্ড বাটনে ক্লিক (ইউজার জেসচার -> আনমিউট অনুমোদিত)
+  soundBtn.onclick = (e) => {
+    e.stopPropagation();
+    isMuted = !isMuted;
+    if (isMuted) {
+      sendYTCommand('mute');
+      soundBtn.innerText = '🔇';
+      soundBox.classList.remove('unmuted');
+    } else {
+      sendYTCommand('unMute');
+      sendYTCommand('setVolume', [parseInt(volSlider.value) || 60]);
+      soundBtn.innerText = '🔊';
+      soundBox.classList.add('unmuted');
+    }
+  };
+
+  // ভলিউম স্লাইডার পরিবর্তন
+  volSlider.oninput = (e) => {
+    e.stopPropagation();
+    const vol = parseInt(e.target.value);
+    sendYTCommand('setVolume', [vol]);
+    if (vol === 0) {
+      isMuted = true;
+      soundBtn.innerText = '🔇';
+      soundBox.classList.remove('unmuted');
+      sendYTCommand('mute');
+    } else {
+      isMuted = false;
+      soundBtn.innerText = '🔊';
+      soundBox.classList.add('unmuted');
+      sendYTCommand('unMute');
+    }
+  };
+
+  // ভিডিও এন্ড ইভেন্ট
+  adsMessageListener = (event) => {
+    if (!event.origin.includes('youtube.com')) return;
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg.event === 'onStateChange' && msg.info === 0) {
+        nextSlide();
+      } else if (msg.event === 'infoDelivery' && msg.info && msg.info.playerState === 0) {
+        nextSlide();
+      }
+    } catch(e) {}
+  };
+  window.addEventListener('message', adsMessageListener);
+
+  adsCarouselTimer = setTimeout(nextSlide, 20000);
+}
 
         adsMessageListener = (event) => {
           if (!event.origin.includes('youtube.com')) return;
