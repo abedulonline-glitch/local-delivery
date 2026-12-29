@@ -6527,7 +6527,8 @@ function loadAdminAds() {
   };
 
   // ৪. কাস্টমারের টপবারে অ্যাড দেখানোর লজিক (আগের ফাংশনটি আপডেট করা হলো)
-let adsCarouselTimer = null;
+
+  let adsCarouselTimer = null;
 let adsMessageListener = null;
 let adsSnapshotUnsub = null;
 
@@ -6579,7 +6580,6 @@ function loadTopAds() {
       }
     });
 
-    // 🚫 যদি None সিলেক্ট করা থাকে বা কোনো ভ্যালিড অ্যাড না থাকে
     if (hasNoneBlock || ads.length === 0) {
       container.style.display = 'none';
       return;
@@ -6606,107 +6606,85 @@ function loadTopAds() {
       }
 
       if (ad.type === 'video') {
-  container.classList.add('type-video');
-  let vidId = '';
-  if (ad.url.includes('youtube.com/watch')) vidId = ad.url.split('v=')[1]?.split('&')[0];
-  else if (ad.url.includes('youtu.be/')) vidId = ad.url.split('youtu.be/')[1]?.split('?')[0];
+        container.classList.add('type-video');
+        let vidId = '';
+        if (ad.url.includes('youtube.com/watch')) vidId = ad.url.split('v=')[1]?.split('&')[0];
+        else if (ad.url.includes('youtu.be/')) vidId = ad.url.split('youtu.be/')[1]?.split('?')[0];
 
-  if (!vidId) { nextSlide(); return; }
+        if (!vidId) { nextSlide(); return; }
 
-  contentEl.innerHTML = `
-    <iframe id="ad-youtube-frame" src="https://www.youtube.com/embed/${vidId}?autoplay=1&mute=1&controls=0&rel=0&enablejsapi=1&playsinline=1" allowfullscreen></iframe>
-    <div class="ad-sound-control" id="ad-sound-box">
-      <button class="ad-sound-btn" id="ad-sound-btn" title="সাউন্ড চালু/বন্ধ">🔇</button>
-      <input type="range" id="ad-volume-slider" class="ad-volume-slider" min="0" max="100" value="60">
-    </div>
-    ${dotsHtml}
-  `;
+        contentEl.innerHTML = `
+          <iframe id="ad-youtube-frame" src="https://www.youtube.com/embed/${vidId}?autoplay=1&mute=1&controls=0&rel=0&enablejsapi=1&playsinline=1" allowfullscreen></iframe>
+          <div class="ad-sound-control" id="ad-sound-box">
+            <button class="ad-sound-btn" id="ad-sound-btn" title="সাউন্ড চালু/বন্ধ">🔇</button>
+            <input type="range" id="ad-volume-slider" class="ad-volume-slider" min="0" max="100" value="60">
+          </div>
+          ${dotsHtml}
+        `;
 
-  const iframe = document.getElementById('ad-youtube-frame');
-  const soundBox = document.getElementById('ad-sound-box');
-  const soundBtn = document.getElementById('ad-sound-btn');
-  const volSlider = document.getElementById('ad-volume-slider');
-  let isMuted = true;
+        const iframe = document.getElementById('ad-youtube-frame');
+        const soundBox = document.getElementById('ad-sound-box');
+        const soundBtn = document.getElementById('ad-sound-btn');
+        const volSlider = document.getElementById('ad-volume-slider');
+        let isMuted = true;
 
-  function sendYTCommand(func, args = []) {
-    if (!iframe || !iframe.contentWindow) return;
-    iframe.contentWindow.postMessage(
-      JSON.stringify({ event: 'command', func: func, args: args }),
-      '*'
-    );
-  }
+        function sendYTCommand(func, args = []) {
+          if (!iframe || !iframe.contentWindow) return;
+          iframe.contentWindow.postMessage(
+            JSON.stringify({ event: 'command', func: func, args: args }),
+            '*'
+          );
+        }
 
-  // iframe লোড হলে listening চালু
-  if (iframe) {
-    iframe.onload = () => {
-      try {
-        iframe.contentWindow.postMessage(
-          JSON.stringify({ event: 'listening', id: 'ad-youtube-frame', channel: 'widget' }),
-          '*'
-        );
-        // প্রাথমিকভাবে মিউট ও ভলিউম সেট
-        sendYTCommand('mute');
-        sendYTCommand('setVolume', [60]);
-      } catch(e) {}
-    };
-  }
+        if (iframe) {
+          iframe.onload = () => {
+            try {
+              iframe.contentWindow.postMessage(
+                JSON.stringify({ event: 'listening', id: 'ad-youtube-frame', channel: 'widget' }),
+                '*'
+              );
+              sendYTCommand('mute');
+              sendYTCommand('setVolume', [60]);
+            } catch(e) {}
+          };
+        }
 
-  // সাউন্ড বাটনে ক্লিক (ইউজার জেসচার -> আনমিউট অনুমোদিত)
-  soundBtn.onclick = (e) => {
-    e.stopPropagation();
-    isMuted = !isMuted;
-    if (isMuted) {
-      sendYTCommand('mute');
-      soundBtn.innerText = '🔇';
-      soundBox.classList.remove('unmuted');
-    } else {
-      sendYTCommand('unMute');
-      sendYTCommand('setVolume', [parseInt(volSlider.value) || 60]);
-      soundBtn.innerText = '🔊';
-      soundBox.classList.add('unmuted');
-    }
-  };
+        soundBtn.onclick = (e) => {
+          e.stopPropagation();
+          isMuted = !isMuted;
+          if (isMuted) {
+            sendYTCommand('mute');
+            soundBtn.innerText = '🔇';
+            soundBox.classList.remove('unmuted');
+          } else {
+            sendYTCommand('unMute');
+            sendYTCommand('setVolume', [parseInt(volSlider.value) || 60]);
+            soundBtn.innerText = '🔊';
+            soundBox.classList.add('unmuted');
+          }
+        };
 
-  // ভলিউম স্লাইডার পরিবর্তন
-  volSlider.oninput = (e) => {
-    e.stopPropagation();
-    const vol = parseInt(e.target.value);
-    sendYTCommand('setVolume', [vol]);
-    if (vol === 0) {
-      isMuted = true;
-      soundBtn.innerText = '🔇';
-      soundBox.classList.remove('unmuted');
-      sendYTCommand('mute');
-    } else {
-      isMuted = false;
-      soundBtn.innerText = '🔊';
-      soundBox.classList.add('unmuted');
-      sendYTCommand('unMute');
-    }
-  };
-
-  // ভিডিও এন্ড ইভেন্ট
-  adsMessageListener = (event) => {
-    if (!event.origin.includes('youtube.com')) return;
-    try {
-      const msg = JSON.parse(event.data);
-      if (msg.event === 'onStateChange' && msg.info === 0) {
-        nextSlide();
-      } else if (msg.event === 'infoDelivery' && msg.info && msg.info.playerState === 0) {
-        nextSlide();
-      }
-    } catch(e) {}
-  };
-  window.addEventListener('message', adsMessageListener);
-
-  adsCarouselTimer = setTimeout(nextSlide, 20000);
-}
+        volSlider.oninput = (e) => {
+          e.stopPropagation();
+          const vol = parseInt(e.target.value);
+          sendYTCommand('setVolume', [vol]);
+          if (vol === 0) {
+            isMuted = true;
+            soundBtn.innerText = '🔇';
+            soundBox.classList.remove('unmuted');
+            sendYTCommand('mute');
+          } else {
+            isMuted = false;
+            soundBtn.innerText = '🔊';
+            soundBox.classList.add('unmuted');
+            sendYTCommand('unMute');
+          }
+        };
 
         adsMessageListener = (event) => {
           if (!event.origin.includes('youtube.com')) return;
           try {
             const msg = JSON.parse(event.data);
-            // playerState 0 = ended -> পরের স্লাইডে যান
             if (msg.event === 'onStateChange' && msg.info === 0) {
               nextSlide();
             } else if (msg.event === 'infoDelivery' && msg.info && msg.info.playerState === 0) {
@@ -6716,7 +6694,6 @@ function loadTopAds() {
         };
         window.addEventListener('message', adsMessageListener);
 
-        // ফলব্যাক টাইমার: ভিডিও এন্ড মেসেজ না এলে সর্বোচ্চ ২০ সেকেন্ড পর পরের স্লাইড
         adsCarouselTimer = setTimeout(nextSlide, 20000);
       }
       else if (ad.type === 'text') {
@@ -6727,16 +6704,15 @@ function loadTopAds() {
           </div>
           ${dotsHtml}
         `;
-        adsCarouselTimer = setTimeout(nextSlide, 8000); // টেক্সট পড়ার জন্য ৮ সেকেন্ড
+        adsCarouselTimer = setTimeout(nextSlide, 8000);
       }
       else {
-        // image
         container.classList.add('type-image');
         contentEl.innerHTML = `
           <img src="${ad.url}" onerror="this.onerror=null; window.__nextAdSlide && window.__nextAdSlide();" alt="Ad">
           ${dotsHtml}
         `;
-        adsCarouselTimer = setTimeout(nextSlide, 5000); // ছবি ৫ সেকেন্ড
+        adsCarouselTimer = setTimeout(nextSlide, 5000);
       }
     }
 
@@ -6750,18 +6726,16 @@ function loadTopAds() {
       renderSlide(nextIdx);
     }
 
-    // গ্লোবাল ফাংশন যাতে onclick থেকে কল করা যায়
     window.__goToAdSlide = function(idx) {
       if (adsCarouselTimer) clearTimeout(adsCarouselTimer);
       renderSlide(idx);
     };
     window.__nextAdSlide = nextSlide;
 
-    // প্রথম স্লাইড চালু
     renderSlide(0);
   });
 }
-  
+   
   window.changeUserRole = async function(uid, newRole) {
     if (!newRole) return;
     if(!confirm(`রোল পরিবর্তন করে "${newRole}" করবেন?`)) return;
