@@ -280,6 +280,51 @@
     .no-print { display: none !important; }
   }
 
+/* 🚀 হেডারের স্মার্ট ওয়ালেট */
+.smart-wallet-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #ffd700, #ffb300);
+  color: #3e2723;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55);
+  animation: walletGlow 2s ease-in-out infinite;
+  transition: transform 0.15s ease;
+  user-select: none;
+}
+.smart-wallet-btn:active {
+  transform: scale(0.95);
+}
+.smart-wallet-icon {
+  font-size: 15px;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.3));
+}
+.smart-wallet-amount {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+}
+.smart-wallet-plus {
+  background: #3e2723;
+  color: #ffd700;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 900;
+}
+@keyframes walletGlow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 2px 8px rgba(255,193,7,0.55); }
+  50%      { box-shadow: 0 0 0 4px rgba(255,235,130,0.55), 0 4px 14px rgba(255,193,7,0.85); }
+}
+
 </style>
 </head>
 <body>
@@ -436,9 +481,11 @@
       <button onclick="shareApp()" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 8px; border-radius: 6px; font-size: 13px; cursor: pointer;">
         📤
       </button>
-      <div onclick="openRechargeModal()" style="background: rgba(255,255,255,0.2); padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: bold;">
-        💰 <span id="topbar-wallet-bal">₹0.00</span>
-      </div>
+      <div onclick="openRechargeModal()" class="smart-wallet-btn" title="ওয়ালেট রিচার্জ করুন">
+     <span class="smart-wallet-icon">💰</span>
+     <span id="topbar-wallet-bal" class="smart-wallet-amount">₹0.00</span>
+     <span class="smart-wallet-plus">＋</span>
+         </div>
       <button onclick="handleLogout()" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 10px; border-radius: 6px; font-size: 11px; cursor: pointer;">
         Logout
       </button>
@@ -587,15 +634,7 @@
 </div>
     <!-- ==================== CUSTOMER DASHBOARD ==================== -->
     <div id="dlv-view-customer" class="mp-hidden">
-      <div class="dlv-wallet-header">
-        <div>
-          <div style="font-size: 12px; opacity: 0.9;">আমার ওয়ালেট ব্যালেন্স</div>
-          <div class="dlv-wallet-balance" id="cst-wallet-balance">₹0.00</div>
-        </div>
-        <button class="mp-btn" style="width: auto; margin: 0; background: white; color: var(--mp-primary);" onclick="openRechargeModal()">+ Add Money</button>
-      </div>
-      
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
         <div class="mp-card" style="margin-bottom: 0; text-align: center; cursor: pointer;" onclick="openKhataModal()">
           <div style="font-size: 24px; margin-bottom: 5px;">📒</div>
           <div style="font-size: 13px; font-weight: 600;">আমার খাতা</div>
@@ -3540,10 +3579,13 @@ function setupUIForRole(role, userData) {
     if (typeof renderCustomerProducts === 'function') renderCustomerProducts();
     if (typeof loadTopAds === 'function') loadTopAds(); 
     
-    if (userData) {
-      document.getElementById('cst-wallet-balance').innerText = `₹${(userData.walletBalance || 0).toFixed(2)}`;
-      document.getElementById('cst-khata-due').innerText = `₹${(userData.khataDue || 0).toFixed(2)}`;
-    }
+   if (userData) {
+  const cstWallet = document.getElementById('cst-wallet-balance');
+  if (cstWallet) cstWallet.innerText = `₹${(userData.walletBalance || 0).toFixed(2)}`;
+
+  const cstKhata = document.getElementById('cst-khata-due');
+  if (cstKhata) cstKhata.innerText = `₹${(userData.khataDue || 0).toFixed(2)}`;
+}
     
   } else if (role === 'shopkeeper') {
   if (typeof renderShopProducts === 'function') renderShopProducts();
