@@ -8101,7 +8101,8 @@ window.quickAddCategory = async function(catName) {
     }, 500);
   };
   
-  // ==================== MODERN POS SYSTEM (UPDATED) ==================== let html5QrCode = null;
+  // ==================== MODERN POS SYSTEM (UPDATED) ====================
+let html5QrCode = null;
 let posBeep = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
 let allPosProducts = [];
 let posCategories = new Set();
@@ -8247,7 +8248,6 @@ function makePOSCameraDraggable() {
     container.innerHTML = html;
   }
 
-  let currentPOSCategory = 'all';
   window.filterPOSByCategory = function(cat, el) {
     document.querySelectorAll('#pos-category-filters .dlv-cat-chip').forEach(c => c.classList.remove('active'));
     el.classList.add('active');
