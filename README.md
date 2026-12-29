@@ -107,7 +107,7 @@
   freeDelivery, selfDeliveryOnly, isBulkDiscountActive, autoDispatch,
   isOfflineMode, offlineSpeed, offlineReason,
   referredBy, hasGivenReferralReward, khataDue,
-  isOnline, lastOnlineAt, lastLocationUpdate, createdAt
+  isOnline, lastOnlineAt, lastLocationUpdate, createdAt,premiumExpiry,verifiedExpiry
 }
 ```
 
