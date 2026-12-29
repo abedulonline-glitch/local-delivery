@@ -6492,15 +6492,25 @@ function loadAdminAds() {
   };
 
   // ৪. কাস্টমারের টপবারে অ্যাড দেখানোর লজিক (আগের ফাংশনটি আপডেট করা হলো)
-function loadTopAds() {
-  onSnapshot(collection(db, "ads"), (snap) => {
-    const container = document.getElementById('top-ad-container');
-    const content = document.getElementById('ad-content');
-    if (!container || !content) return;
+let adsCarouselTimer = null;
+let adsMessageListener = null;
+let adsSnapshotUnsub = null;
 
-    // কন্টেইনার রিসেট
+function loadTopAds() {
+  // পুরনো লিসেনার/টাইমার ক্লিন
+  if (adsSnapshotUnsub) adsSnapshotUnsub();
+  if (adsCarouselTimer) clearTimeout(adsCarouselTimer);
+  if (adsMessageListener) window.removeEventListener('message', adsMessageListener);
+
+  const container = document.getElementById('top-ad-container');
+  const content = document.getElementById('ad-content');
+  if (!container || !content) return;
+
+  adsSnapshotUnsub = onSnapshot(collection(db, "ads"), (snap) => {
     container.className = 'dlv-ad-banner';
-    content.innerHTML = '';
+    container.innerHTML = `<span class="dlv-ad-badge" id="ad-counter-badge">Sponsored</span>
+                           <div id="ad-content" style="width:100%;height:100%;"></div>`;
+    const contentEl = document.getElementById('ad-content');
 
     if (snap.empty) {
       container.style.display = 'none';
@@ -6512,59 +6522,137 @@ function loadTopAds() {
     const userPin = globalUserData?.pinCode || '';
 
     const ads = [];
+    let hasNoneBlock = false;
+
     snap.forEach(d => {
       const ad = d.data();
       let matches = true;
       if (ad.targetRole && ad.targetRole !== 'all' && ad.targetRole.toLowerCase() !== userRoleNow) matches = false;
       if (matches && ad.targetPincode && ad.targetPincode !== userPin) matches = false;
       if (matches && ad.targetPhone && ad.targetPhone !== userPhone) matches = false;
-      // ভ্যালিড অ্যাড চেক
-      if (matches && ad.type) {
-        if (ad.type === 'image' && !ad.url) return;
-        if (ad.type === 'video' && !ad.url) return;
-        if (ad.type === 'text' && !ad.text) return;
-        ads.push(ad);
+
+      if (matches) {
+        if (ad.type === 'none') {
+          hasNoneBlock = true;
+        } else if (ad.type === 'image' && ad.url) {
+          ads.push(ad);
+        } else if (ad.type === 'video' && ad.url) {
+          ads.push(ad);
+        } else if (ad.type === 'text' && ad.text) {
+          ads.push(ad);
+        }
       }
     });
 
-    if (ads.length === 0) {
+    // 🚫 যদি None সিলেক্ট করা থাকে বা কোনো ভ্যালিড অ্যাড না থাকে
+    if (hasNoneBlock || ads.length === 0) {
       container.style.display = 'none';
       return;
     }
 
-    const ad = ads[Math.floor(Math.random() * ads.length)];
+    container.style.display = 'flex';
+    let currentIndex = 0;
 
-    // টাইপ অনুযায়ী ক্লাস ও কন্টেন্ট
-    if (ad.type === 'video') {
-      let vidId = '';
-      if (ad.url.includes('youtube.com/watch')) vidId = ad.url.split('v=')[1]?.split('&')[0];
-      else if (ad.url.includes('youtu.be/')) vidId = ad.url.split('youtu.be/')[1]?.split('?')[0];
-      if (vidId) {
-        container.classList.add('type-video');
-        content.innerHTML = `<iframe src="https://www.youtube.com/embed/${vidId}?autoplay=0&controls=0&rel=0" allowfullscreen></iframe>`;
-      } else {
-        container.style.display = 'none';
-        return;
+    function renderSlide(index) {
+      currentIndex = index;
+      const ad = ads[index];
+      container.className = 'dlv-ad-banner show';
+
+      // কাউন্টার ব্যাজ
+      const badge = document.getElementById('ad-counter-badge');
+      if (badge) badge.innerText = ads.length > 1 ? `Sponsored • ${index + 1}/${ads.length}` : 'Sponsored';
+
+      // ডটস রেন্ডার
+      let dotsHtml = '';
+      if (ads.length > 1) {
+        dotsHtml = '<div class="ad-dots">' +
+          ads.map((_, i) => `<span class="ad-dot ${i === index ? 'active' : ''}" onclick="window.__goToAdSlide(${i})"></span>`).join('') +
+          '</div>';
       }
-    } 
-    else if (ad.type === 'text') {
-      container.classList.add('type-text');
-      content.innerHTML = `
-        <div class="ad-text-wrapper">
-          <span class="ad-text-marquee">🔥 ${ad.text || ''} 🔥</span>
-        </div>
-      `;
-    } 
-    else {
-      // image
-      container.classList.add('type-image');
-      content.innerHTML = `<img src="${ad.url}" onerror="this.onerror=null; document.getElementById('top-ad-container').style.display='none';" alt="Ad">`;
+
+      if (ad.type === 'video') {
+        container.classList.add('type-video');
+        let vidId = '';
+        if (ad.url.includes('youtube.com/watch')) vidId = ad.url.split('v=')[1]?.split('&')[0];
+        else if (ad.url.includes('youtu.be/')) vidId = ad.url.split('youtu.be/')[1]?.split('?')[0];
+
+        if (!vidId) { nextSlide(); return; }
+
+        contentEl.innerHTML = `
+          <iframe id="ad-youtube-frame" src="https://www.youtube.com/embed/${vidId}?autoplay=1&mute=1&controls=0&rel=0&enablejsapi=1&playsinline=1" allowfullscreen></iframe>
+          ${dotsHtml}
+        `;
+
+        // ভিডিও এন্ড ইভেন্ট শোনা (YouTube postMessage API)
+        const iframe = document.getElementById('ad-youtube-frame');
+        if (iframe) {
+          iframe.onload = () => {
+            try {
+              iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'ad-youtube-frame', channel: 'widget' }), '*');
+            } catch(e) {}
+          };
+        }
+
+        adsMessageListener = (event) => {
+          if (!event.origin.includes('youtube.com')) return;
+          try {
+            const msg = JSON.parse(event.data);
+            // playerState 0 = ended -> পরের স্লাইডে যান
+            if (msg.event === 'onStateChange' && msg.info === 0) {
+              nextSlide();
+            } else if (msg.event === 'infoDelivery' && msg.info && msg.info.playerState === 0) {
+              nextSlide();
+            }
+          } catch(e) {}
+        };
+        window.addEventListener('message', adsMessageListener);
+
+        // ফলব্যাক টাইমার: ভিডিও এন্ড মেসেজ না এলে সর্বোচ্চ ২০ সেকেন্ড পর পরের স্লাইড
+        adsCarouselTimer = setTimeout(nextSlide, 20000);
+      }
+      else if (ad.type === 'text') {
+        container.classList.add('type-text');
+        contentEl.innerHTML = `
+          <div class="ad-text-wrapper">
+            <span class="ad-text-marquee">🔥 ${ad.text} 🔥</span>
+          </div>
+          ${dotsHtml}
+        `;
+        adsCarouselTimer = setTimeout(nextSlide, 8000); // টেক্সট পড়ার জন্য ৮ সেকেন্ড
+      }
+      else {
+        // image
+        container.classList.add('type-image');
+        contentEl.innerHTML = `
+          <img src="${ad.url}" onerror="this.onerror=null; window.__nextAdSlide && window.__nextAdSlide();" alt="Ad">
+          ${dotsHtml}
+        `;
+        adsCarouselTimer = setTimeout(nextSlide, 5000); // ছবি ৫ সেকেন্ড
+      }
     }
 
-    container.style.display = 'flex';
+    function nextSlide() {
+      if (adsCarouselTimer) clearTimeout(adsCarouselTimer);
+      if (adsMessageListener) {
+        window.removeEventListener('message', adsMessageListener);
+        adsMessageListener = null;
+      }
+      const nextIdx = (currentIndex + 1) % ads.length;
+      renderSlide(nextIdx);
+    }
+
+    // গ্লোবাল ফাংশন যাতে onclick থেকে কল করা যায়
+    window.__goToAdSlide = function(idx) {
+      if (adsCarouselTimer) clearTimeout(adsCarouselTimer);
+      renderSlide(idx);
+    };
+    window.__nextAdSlide = nextSlide;
+
+    // প্রথম স্লাইড চালু
+    renderSlide(0);
   });
 }
- 
+  
   window.changeUserRole = async function(uid, newRole) {
     if (!newRole) return;
     if(!confirm(`রোল পরিবর্তন করে "${newRole}" করবেন?`)) return;
